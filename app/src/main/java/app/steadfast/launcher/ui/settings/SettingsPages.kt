@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.Route
 import app.steadfast.launcher.data.LimitLockPolicy
+import app.steadfast.launcher.ui.cards.title
 import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.ClockStyle
 import app.steadfast.launcher.model.HAlign
@@ -85,6 +86,8 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SettingRow("Home apps", "${s.profile.apps.size} of ${s.profile.limit} apps", onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("App limit", "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Appearance", "Theme, clock, app list", onClick = { vm.push(Route.APPEARANCE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Cards & layout", "Tasks, notes, timer", onClick = { vm.push(Route.CARDS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("All notes", onClick = { vm.push(Route.NOTES_LIST) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SectionLabel("System")
         SettingRow(
             "Default launcher", if (default.isDefault) "Steadfast is your home app" else "Not set. Tap to choose Steadfast",
@@ -251,6 +254,36 @@ fun AboutPage(vm: AppViewModel) {
             Text("A minimalist, distraction-free launcher. No ads, no trackers, no accounts.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
             Spacer(Modifier.height(18.dp))
             Text("Licensed under the PolyForm Shield License 1.0.0.", color = p.textDim, fontSize = 14.sp)
+        }
+    }
+}
+
+@Composable
+fun CardsPage(vm: AppViewModel, s: Settings) {
+    val p = LocalPalette.current
+    PageScaffold("Cards & layout", onBack = { vm.pop() }) {
+        SectionLabel("Layout")
+        ChoiceChips(
+            listOf(app.steadfast.launcher.model.LayoutMode.SCROLL to "Single scroll", app.steadfast.launcher.model.LayoutMode.TABS to "Swipe tabs"),
+            s.layout, vm::setLayout,
+        )
+        Text(
+            if (s.layout == app.steadfast.launcher.model.LayoutMode.SCROLL) "Everything lives on one screen. Cards sit below your apps and can be collapsed."
+            else "Swipe sideways: Home, then Tasks and Notes, then Timer.",
+            color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+        s.cards.forEachIndexed { index, card ->
+            SectionLabel(card.type.title())
+            ToggleRow("Show", checked = card.enabled) { v -> vm.setCard(card.type) { it.copy(enabled = v) } }
+            if (s.layout == app.steadfast.launcher.model.LayoutMode.SCROLL) {
+                ToggleRow("Start expanded", checked = card.expanded) { v -> vm.setCard(card.type) { it.copy(expanded = v) } }
+            }
+            SettingRow("Order", "Position ${index + 1} of ${s.cards.size}") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, -1) }, size = 40.dp, modifier = Modifier.graphicsLayer { rotationZ = 180f })
+                    CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, 1) }, size = 40.dp)
+                }
+            }
         }
     }
 }

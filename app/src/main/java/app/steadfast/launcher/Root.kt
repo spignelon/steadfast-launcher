@@ -25,7 +25,10 @@ import app.steadfast.launcher.model.ThemePreset
 import app.steadfast.launcher.ui.home.HomeScreen
 import app.steadfast.launcher.ui.onboarding.Onboarding
 import app.steadfast.launcher.ui.settings.AboutPage
+import app.steadfast.launcher.ui.notes.NoteEditor
+import app.steadfast.launcher.ui.notes.NotesListPage
 import app.steadfast.launcher.ui.settings.AppearancePage
+import app.steadfast.launcher.ui.settings.CardsPage
 import app.steadfast.launcher.ui.settings.HomeAppsPage
 import app.steadfast.launcher.ui.settings.LimitPage
 import app.steadfast.launcher.ui.settings.SettingsHome
@@ -83,6 +86,9 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.PICKER -> HomeAppsPage(vm, s)
                         Route.LIMIT -> LimitPage(vm, s)
                         Route.APPEARANCE -> AppearancePage(vm, s)
+                        Route.CARDS -> CardsPage(vm, s)
+                        Route.NOTES_LIST -> NotesListPage(vm)
+                        Route.NOTE_EDIT -> NoteEditor(vm)
                         Route.ABOUT -> AboutPage(vm)
                         else -> Box(Modifier.fillMaxSize())
                     }

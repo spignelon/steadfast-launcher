@@ -2,7 +2,11 @@ package app.steadfast.launcher
 
 import android.app.Application
 import app.steadfast.launcher.data.AppRepository
+import app.steadfast.launcher.data.NoteStore
 import app.steadfast.launcher.data.SettingsStore
+import app.steadfast.launcher.data.TaskStore
+import app.steadfast.launcher.data.TimerStore
+import app.steadfast.launcher.timer.TimerScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,10 +18,22 @@ class SteadfastApp : Application() {
         private set
     lateinit var apps: AppRepository
         private set
+    lateinit var tasks: TaskStore
+        private set
+    lateinit var notes: NoteStore
+        private set
+    lateinit var timer: TimerStore
+        private set
+    lateinit var timerScheduler: TimerScheduler
+        private set
 
     override fun onCreate() {
         super.onCreate()
         settings = SettingsStore(this)
+        tasks = TaskStore(this)
+        notes = NoteStore(this)
+        timer = TimerStore(this)
+        timerScheduler = TimerScheduler(this, timer).also { it.createChannel() }
         apps = AppRepository(this, appScope)
         apps.start()
     }

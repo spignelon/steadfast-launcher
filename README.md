@@ -2,7 +2,7 @@
 
 A calm, minimalist Android launcher for the apps you actually need. Built from scratch in Kotlin and Jetpack Compose. No ads, no trackers, no accounts.
 
-> Status: early development (v0.1). See the roadmap below.
+> Status: early development (v0.2). See the roadmap below.
 
 ## Idea
 
@@ -16,9 +16,11 @@ Available now:
 - Phone, search and camera in a bottom bar, and a one-tap **focus mode** that hides apps you marked as distracting
 - Fuzzy search across every installed app, including work-profile apps
 - 10 themes (Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass, Material You), custom accent, three clock styles, adjustable app-list typography
+- Collapsible **Tasks** (swipe to complete or delete with Undo, due dates) and **Notes** (pin, share, export as Markdown or text), as one scrolling page or as swipeable tabs
+- **Stopwatch** with laps, **countdown timer**, and **Pomodoro** (25/5, 50/10, 90/20 or custom) that keep running and alert you even when the app is closed
 - Works on Android 8.0+ and targets Android 16; no broad `QUERY_ALL_PACKAGES` permission
 
-Planned (see milestones): collapsible To-do and Notes, stopwatch / timer / Pomodoro, profiles (Work, Personal, Trading), per-app mindful pause, weather and air quality, gestures, icon packs, JSON backup and restore.
+Planned (see milestones): profiles (Work, Personal, Trading), per-app mindful pause, weather and air quality, gestures, icon packs, JSON backup and restore.
 
 ## Build
 

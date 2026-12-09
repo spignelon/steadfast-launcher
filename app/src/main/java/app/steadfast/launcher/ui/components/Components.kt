@@ -104,6 +104,7 @@ fun PillButton(
     modifier: Modifier = Modifier,
     filled: Boolean = true,
     enabled: Boolean = true,
+    small: Boolean = false,
 ) {
     val p = LocalPalette.current
     val bg = if (filled) p.accent else p.text.copy(alpha = 0.08f)
@@ -113,10 +114,10 @@ fun PillButton(
             .clip(RoundedCornerShape(50))
             .background(if (enabled) bg else bg.copy(alpha = bg.alpha * 0.35f))
             .pressable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 26.dp, vertical = 14.dp),
+            .padding(horizontal = if (small) 18.dp else 26.dp, vertical = if (small) 10.dp else 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text, color = fg, fontSize = if (small) 14.sp else 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -294,10 +295,10 @@ fun ValueText(text: String) {
 }
 
 @Composable
-fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, horizontalPadding: androidx.compose.ui.unit.Dp = 24.dp) {
     val p = LocalPalette.current
     androidx.compose.foundation.layout.FlowRow(
-        modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+        modifier.padding(horizontal = horizontalPadding, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

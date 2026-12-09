@@ -36,6 +36,14 @@ object SIcons {
     const val Home = "M5 12l-2 0l9 -9l9 9l-2 0 M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7 M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"
     const val Lock = "M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M8 11v-4a4 4 0 1 1 8 0v4"
     const val Clock = "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3"
+    const val Pin = "M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5"
+    const val Share = "M6 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M12 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M12 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M8.7 10.7l6.6 -3.4 M8.7 13.3l6.6 3.4"
+    const val Download = "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2 M7 11l5 5l5 -5 M12 4v12"
+    const val Play = "M7 4v16l13 -8z"
+    const val Pause = "M6 5h4v14h-4z M14 5h4v14h-4z"
+    const val Reset = "M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"
+    const val Flag = "M5 5v16 M5 5h10l-1.5 4l1.5 4h-10"
+    const val Skip = "M5 4v16l10 -8z M19 5v14"
     const val Calendar = "M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16"
 }
 

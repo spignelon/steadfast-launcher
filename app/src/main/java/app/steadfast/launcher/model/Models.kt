@@ -76,6 +76,12 @@ data class Settings(
     val home: HomeSettings = HomeSettings(),
     val clockApp: AppRef? = null,
     val calendarApp: AppRef? = null,
+    val layout: LayoutMode = LayoutMode.SCROLL,
+    val cards: List<CardPrefs> = listOf(
+        CardPrefs(CardType.TODO, expanded = true),
+        CardPrefs(CardType.NOTES, expanded = false),
+        CardPrefs(CardType.TIMER, expanded = false),
+    ),
 ) {
     val profile: Profile get() = profiles.firstOrNull { it.id == activeProfile } ?: profiles.first()
 }

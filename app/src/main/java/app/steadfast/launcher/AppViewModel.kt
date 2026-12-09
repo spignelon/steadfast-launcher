@@ -9,6 +9,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.LimitLockPolicy
 import app.steadfast.launcher.model.AppRef
+import app.steadfast.launcher.model.CardType
+import app.steadfast.launcher.model.LayoutMode
+import app.steadfast.launcher.model.Note
+import app.steadfast.launcher.model.Task
+import app.steadfast.launcher.model.TimerState
+import java.util.UUID
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.map
 import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Profile
 import app.steadfast.launcher.model.Settings
@@ -20,7 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, ABOUT, ONBOARDING }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val container = application as SteadfastApp
@@ -116,5 +126,93 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun launchHomeIntent(intent: Intent) {
         runCatching { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    // ---- cards & layout ----
+
+    val tasks: StateFlow<List<Task>> = container.tasks.data.map { it.tasks }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val notes: StateFlow<List<Note>> = container.notes.data.map { it.notes }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val timer: StateFlow<TimerState> = container.timer.data
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TimerState())
+
+    fun setLayout(mode: LayoutMode) = update { it.copy(layout = mode) }
+
+    fun setCard(type: CardType, f: (app.steadfast.launcher.model.CardPrefs) -> app.steadfast.launcher.model.CardPrefs) =
+        update { s -> s.copy(cards = s.cards.map { if (it.type == type) f(it) else it }) }
+
+    fun moveCard(index: Int, delta: Int) = update { s ->
+        val to = index + delta
+        if (index !in s.cards.indices || to !in s.cards.indices) s
+        else s.copy(cards = s.cards.toMutableList().also { val c = it.removeAt(index); it.add(to, c) })
+    }
+
+    // ---- tasks ----
+
+    private fun editTasks(f: (List<Task>) -> List<Task>) {
+        viewModelScope.launch { container.tasks.update { it.copy(tasks = f(it.tasks)) } }
+    }
+
+    fun addTask(text: String, dueDay: Long?) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        editTasks { it + Task(UUID.randomUUID().toString(), t, dueDay = dueDay, created = System.currentTimeMillis()) }
+    }
+
+    fun toggleTask(id: String) = editTasks { list -> list.map { if (it.id == id) it.copy(done = !it.done) else it } }
+    fun editTask(id: String, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) deleteTask(id) else editTasks { list -> list.map { if (it.id == id) it.copy(text = t) else it } }
+    }
+    fun setTaskDue(id: String, dueDay: Long?) = editTasks { list -> list.map { if (it.id == id) it.copy(dueDay = dueDay) else it } }
+    fun deleteTask(id: String) = editTasks { list -> list.filterNot { it.id == id } }
+    fun restoreTask(task: Task, index: Int) = editTasks { list ->
+        if (list.any { it.id == task.id }) list else list.toMutableList().also { it.add(index.coerceIn(0, it.size), task) }
+    }
+    fun clearDoneTasks() = editTasks { list -> list.filterNot { it.done } }
+
+    // ---- notes ----
+
+    var editingNoteId by mutableStateOf<String?>(null)
+
+    fun openNote(id: String) { editingNoteId = id; push(Route.NOTE_EDIT) }
+
+    fun newNote() {
+        val note = Note(UUID.randomUUID().toString(), updated = System.currentTimeMillis())
+        viewModelScope.launch { container.notes.update { it.copy(notes = it.notes + note) } }
+        openNote(note.id)
+    }
+
+    fun saveNote(id: String, title: String, body: String) {
+        viewModelScope.launch {
+            container.notes.update { list ->
+                list.copy(notes = list.notes.map { if (it.id == id) it.copy(title = title, body = body, updated = System.currentTimeMillis()) else it })
+            }
+        }
+    }
+
+    fun togglePin(id: String) {
+        viewModelScope.launch { container.notes.update { list -> list.copy(notes = list.notes.map { if (it.id == id) it.copy(pinned = !it.pinned) else it }) } }
+    }
+
+    fun deleteNote(id: String) {
+        viewModelScope.launch { container.notes.update { list -> list.copy(notes = list.notes.filterNot { it.id == id }) } }
+    }
+
+    // ---- timers ----
+
+    /** Applies [f] to the timer state, persists it, and re-arms the system alarm. */
+    fun timerEdit(f: (TimerState, Long) -> TimerState) {
+        viewModelScope.launch {
+            val next = container.timer.update { f(it, System.currentTimeMillis()) }
+            container.timerScheduler.reschedule(next)
+        }
+    }
+
+    fun canRingExactly(): Boolean = container.timerScheduler.canRingExactly()
+
+    fun timerCheckDue() {
+        viewModelScope.launch { container.timerScheduler.handleDue() }
     }
 }

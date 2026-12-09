@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import app.steadfast.launcher.model.CardType
+import app.steadfast.launcher.model.LayoutMode
+import app.steadfast.launcher.ui.cards.CardItem
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,17 +103,19 @@ private fun HAlign.textAlign() = when (this) {
     HAlign.END -> TextAlign.End
 }
 
-/** Soft fade at the top and bottom so list rows dissolve instead of being clipped. */
-private fun Modifier.edgeFade(top: Dp, bottom: Dp, enabled: Boolean): Modifier =
+/** Soft fade at the top and bottom so list rows dissolve instead of being clipped. The top [clear] area is fully hidden. */
+private fun Modifier.edgeFade(clear: Dp, top: Dp, bottom: Dp, enabled: Boolean): Modifier =
     if (!enabled) this else this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
+            val c = clear.toPx()
             val t = top.toPx()
             val b = bottom.toPx()
+            drawRect(Color.Transparent, size = Size(size.width, c), blendMode = BlendMode.DstIn)
             drawRect(
-                Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = t),
-                size = Size(size.width, t), blendMode = BlendMode.DstIn,
+                Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = c, endY = c + t),
+                topLeft = Offset(0f, c), size = Size(size.width, t), blendMode = BlendMode.DstIn,
             )
             drawRect(
                 Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - b, endY = size.height),
@@ -126,7 +137,15 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
         profile.apps.filter { (keys == null || it.key in keys) && !(settings.focusMode && it.key in profile.distractingKeys) }
     }
 
+    val tabs = settings.layout == LayoutMode.TABS
+    val enabledCards = settings.cards.filter { it.enabled }
+    val notesGroup = enabledCards.filter { it.type != CardType.TIMER }
+    val timerGroup = enabledCards.filter { it.type == CardType.TIMER }
+    val pageCount = if (tabs) 1 + (if (notesGroup.isNotEmpty()) 1 else 0) + (if (timerGroup.isNotEmpty()) 1 else 0) else 1
+
     val listState = rememberLazyListState()
+    val pagerState = rememberPagerState { pageCount }
+    val scope = rememberCoroutineScope()
     var searchOpen by remember { mutableStateOf(false) }
     var actionsFor by remember { mutableStateOf<AppRef?>(null) }
 
@@ -135,10 +154,10 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
             searchOpen = false
             actionsFor = null
             listState.animateScrollToItem(0)
+            if (pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
         }
     }
 
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     fun start(intent: Intent) = vm.launchHomeIntent(intent)
     fun openCalendar() {
         val app = settings.calendarApp
@@ -154,6 +173,13 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val barHeight = 52.dp + 28.dp
+    val padding = androidx.compose.foundation.layout.PaddingValues(top = statusTop + 40.dp, bottom = navBottom + barHeight + 48.dp)
+    val fadeModifier = Modifier.edgeFade(clear = statusTop, top = 28.dp, bottom = navBottom + barHeight + 28.dp, enabled = home.focusFade)
+
+    @Composable
+    fun PageTitle(text: String) {
+        Text(text, color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(horizontal = 32.dp).padding(bottom = 12.dp))
+    }
 
     Box(
         Modifier
@@ -165,44 +191,40 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                 })
             },
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .edgeFade(top = statusTop + 20.dp, bottom = navBottom + barHeight + 28.dp, enabled = home.focusFade),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                top = statusTop + 40.dp,
-                bottom = navBottom + barHeight + 48.dp,
-            ),
-        ) {
-            item(key = "clock") {
-                ClockHeader(home, onClockClick = ::openClock, onDateClick = ::openCalendar, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(36.dp))
+        if (!tabs) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(fadeModifier), contentPadding = padding) {
+                homeItems(vm, settings, homeApps, ::openClock, ::openCalendar) { actionsFor = it }
+                items(enabledCards, key = { "card-${it.type}" }) { prefs -> CardItem(vm, prefs, collapsible = true) }
             }
-            if (homeApps.isEmpty()) {
-                item(key = "empty") {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PillButton("Choose your apps", onClick = { vm.push(Route.PICKER) })
-                        }
+        } else {
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                // Page 0 = home, then the notes group, then the timer group (when enabled).
+                val group = when (page) {
+                    0 -> null
+                    1 -> if (notesGroup.isNotEmpty()) notesGroup else timerGroup
+                    else -> timerGroup
+                }
+                if (group == null) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(fadeModifier), contentPadding = padding) {
+                        homeItems(vm, settings, homeApps, ::openClock, ::openCalendar) { actionsFor = it }
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize().then(fadeModifier), contentPadding = padding) {
+                        item(key = "title") { PageTitle(if (group.any { it.type == CardType.TIMER }) "Timer" else "Tasks & notes") }
+                        items(group, key = { "card-${it.type}" }) { prefs -> CardItem(vm, prefs, collapsible = false) }
                     }
                 }
             }
-            items(homeApps, key = { it.key }) { ref ->
-                AppRow(
-                    ref = ref,
-                    label = (settings.appPrefs[ref.key]?.label ?: ref.label).applyCaps(home.caps),
-                    home = home,
-                    icon = { size -> vm.icon(ref, size) },
-                    onClick = { if (!vm.launch(ref)) vm.refreshApps() },
-                    onLongClick = { actionsFor = ref },
-                )
-            }
-            item(key = "settings-link") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp), horizontalArrangement = home.align.arrangement()) {
-                    Text(
-                        "settings", color = p.textDim.copy(alpha = 0.7f), fontSize = 14.sp, letterSpacing = 1.sp,
-                        modifier = Modifier.pressable(onClick = { vm.push(Route.SETTINGS) }).padding(vertical = 14.dp),
+            if (pageCount > 1) Row(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp + 52.dp + 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                repeat(pageCount) { i ->
+                    val on = pagerState.currentPage == i
+                    Box(
+                        Modifier.size(width = if (on) 18.dp else 7.dp, height = 7.dp).clip(RoundedCornerShape(4.dp))
+                            .background(if (on) p.accent else p.text.copy(alpha = 0.25f))
+                            .pressable(pressedScale = 0.9f) { scope.launch { pagerState.animateScrollToPage(i) } },
                     )
                 }
             }
@@ -253,6 +275,48 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                     vm.openAppInfo(target); actionsFor = null
                 }
             }
+        }
+    }
+}
+
+/** Clock, date, the app list and the discreet settings link. Shared by scroll and tabs layouts. */
+private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
+    vm: AppViewModel,
+    settings: Settings,
+    homeApps: List<AppRef>,
+    openClock: () -> Unit,
+    openCalendar: () -> Unit,
+    onLongClick: (AppRef) -> Unit,
+) {
+    val home = settings.home
+    item(key = "clock") {
+        ClockHeader(home, onClockClick = openClock, onDateClick = openCalendar, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(36.dp))
+    }
+    if (homeApps.isEmpty()) {
+        item(key = "empty") {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
+                PillButton("Choose your apps", onClick = { vm.push(Route.PICKER) })
+            }
+        }
+    }
+    items(homeApps, key = { it.key }) { ref ->
+        AppRow(
+            ref = ref,
+            label = (settings.appPrefs[ref.key]?.label ?: ref.label).applyCaps(home.caps),
+            home = home,
+            icon = { size -> vm.icon(ref, size) },
+            onClick = { if (!vm.launch(ref)) vm.refreshApps() },
+            onLongClick = { onLongClick(ref) },
+        )
+    }
+    item(key = "settings-link") {
+        val p = LocalPalette.current
+        Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp), horizontalArrangement = home.align.arrangement()) {
+            Text(
+                "settings", color = p.textDim.copy(alpha = 0.7f), fontSize = 14.sp, letterSpacing = 1.sp,
+                modifier = Modifier.pressable(onClick = { vm.push(Route.SETTINGS) }).padding(vertical = 14.dp),
+            )
         }
     }
 }
