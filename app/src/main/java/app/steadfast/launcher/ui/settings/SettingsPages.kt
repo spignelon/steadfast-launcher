@@ -1,0 +1,256 @@
+package app.steadfast.launcher.ui.settings
+
+import android.content.pm.PackageManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.steadfast.launcher.AppViewModel
+import app.steadfast.launcher.Route
+import app.steadfast.launcher.data.LimitLockPolicy
+import app.steadfast.launcher.model.Background
+import app.steadfast.launcher.model.ClockStyle
+import app.steadfast.launcher.model.HAlign
+import app.steadfast.launcher.model.Settings
+import app.steadfast.launcher.model.TextCaps
+import app.steadfast.launcher.model.ThemePreset
+import app.steadfast.launcher.ui.components.ChoiceChips
+import app.steadfast.launcher.ui.components.CircleIconButton
+import app.steadfast.launcher.ui.components.Hairline
+import app.steadfast.launcher.ui.components.PageScaffold
+import app.steadfast.launcher.ui.components.PillButton
+import app.steadfast.launcher.ui.components.SectionLabel
+import app.steadfast.launcher.ui.components.SettingRow
+import app.steadfast.launcher.ui.components.SliderRow
+import app.steadfast.launcher.ui.components.ToggleRow
+import app.steadfast.launcher.ui.components.ValueText
+import app.steadfast.launcher.ui.components.pressable
+import app.steadfast.launcher.ui.components.rememberDefaultLauncher
+import app.steadfast.launcher.ui.theme.LocalPalette
+import app.steadfast.launcher.ui.theme.Palettes
+import app.steadfast.launcher.ui.theme.SIcon
+import app.steadfast.launcher.ui.theme.SIcons
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+fun formatDuration(ms: Long): String {
+    val s = ms / 1000
+    val d = s / 86400
+    val h = s % 86400 / 3600
+    val m = s % 3600 / 60
+    val sec = s % 60
+    return when {
+        d > 0 -> "${d}d ${h}h"
+        h > 0 -> "${h}h ${m}m"
+        else -> "${m}m ${sec.toString().padStart(2, '0')}s"
+    }
+}
+
+@Composable
+fun SettingsHome(vm: AppViewModel, s: Settings) {
+    val default = rememberDefaultLauncher()
+    PageScaffold("Settings", onBack = { vm.pop() }) {
+        SectionLabel("Home")
+        SettingRow("Home apps", "${s.profile.apps.size} of ${s.profile.limit} apps", onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("App limit", "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Appearance", "Theme, clock, app list", onClick = { vm.push(Route.APPEARANCE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SectionLabel("System")
+        SettingRow(
+            "Default launcher", if (default.isDefault) "Steadfast is your home app" else "Not set. Tap to choose Steadfast",
+            onClick = if (default.isDefault) null else default.request,
+        )
+        SectionLabel("About")
+        SettingRow("About Steadfast", onClick = { vm.push(Route.ABOUT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+    }
+}
+
+@Composable
+fun HomeAppsPage(vm: AppViewModel, s: Settings) {
+    val p = LocalPalette.current
+    val installed by vm.installed.collectAsStateWithLifecycle()
+    var arrange by remember { mutableStateOf(false) }
+    PageScaffold("Home apps", onBack = { vm.pop() }, scroll = false) {
+        ChoiceChips(listOf(false to "Choose", true to "Arrange"), arrange, { arrange = it })
+        if (!arrange) {
+            AppPicker(installed, s.profile.apps, s.profile.limit, onToggle = vm::toggleHomeApp, modifier = Modifier.weight(1f))
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                s.profile.apps.forEachIndexed { i, ref ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(ref.label, color = p.text, fontSize = 18.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, -1) }, size = 40.dp, modifier = Modifier.graphicsLayer { rotationZ = 180f })
+                        Spacer(Modifier.width(8.dp))
+                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, 1) }, size = 40.dp)
+                    }
+                }
+                if (s.profile.apps.isEmpty()) Text("No apps chosen yet.", color = p.textDim, modifier = Modifier.padding(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun LimitPage(vm: AppViewModel, s: Settings) {
+    val p = LocalPalette.current
+    val profile = s.profile
+    // Re-evaluate every second so countdowns tick.
+    val now by produceState(vm.now()) { while (true) { value = vm.now(); delay(1000) } }
+    val remaining = LimitLockPolicy.remainingMs(profile.lock, now)
+    val emergency = LimitLockPolicy.emergencyRemainingMs(profile.lock, now)
+    val canRaise = LimitLockPolicy.canRaiseNow(profile.lock, now)
+
+    PageScaffold("App limit", onBack = { vm.pop() }) {
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                CircleIconButton("M5 12h14", onClick = { vm.setLimit(profile.limit - 1) }, size = 60.dp, active = false)
+                Text("${profile.limit}", color = p.text, fontSize = 80.sp, fontWeight = FontWeight.ExtraLight, modifier = Modifier.width(120.dp), textAlign = TextAlign.Center)
+                CircleIconButton(SIcons.Plus, onClick = { vm.setLimit(profile.limit + 1) }, size = 60.dp)
+            }
+            Text("Using ${profile.apps.size} of ${profile.limit}", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        SectionLabel("Lock")
+        SettingRow(
+            if (canRaise) "You can raise the limit" else "Raising is locked",
+            if (canRaise) "Raising once will lock it again for 7 days." else "${formatDuration(remaining)} until you can add more apps. Lowering is always allowed.",
+        )
+        if (!canRaise || emergency != null) {
+            SectionLabel("Emergency unlock")
+            when {
+                emergency == null -> {
+                    SettingRow("Need more apps right now?", "Starts a 10-minute wait. Use it for real needs, not impulse.")
+                    Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { PillButton("Start emergency unlock", onClick = vm::startEmergencyUnlock, filled = false) }
+                }
+                emergency > 0 -> {
+                    SettingRow("Unlocking in ${formatDuration(emergency)}", "Take a breath. Do you really need another app?")
+                    Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { PillButton("Cancel", onClick = vm::cancelEmergencyUnlock, filled = false) }
+                }
+                else -> SettingRow("Unlocked", "Use the + button above to raise your limit once.")
+            }
+        }
+    }
+}
+
+@Composable
+fun AppearancePage(vm: AppViewModel, s: Settings) {
+    val p = LocalPalette.current
+    val h = s.home
+    val t = s.theme
+    fun home(f: (app.steadfast.launcher.model.HomeSettings) -> app.steadfast.launcher.model.HomeSettings) = vm.update { it.copy(home = f(it.home)) }
+    fun theme(f: (app.steadfast.launcher.model.ThemeSettings) -> app.steadfast.launcher.model.ThemeSettings) = vm.update { it.copy(theme = f(it.theme)) }
+
+    PageScaffold("Appearance", onBack = { vm.pop() }) {
+        SectionLabel("Theme")
+        FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ThemePreset.entries.forEach { preset ->
+                val pal = if (preset == ThemePreset.MATERIAL_YOU) Palettes.Midnight else Palettes.of(preset)
+                val on = t.preset == preset
+                Column(
+                    Modifier.width(96.dp).clip(RoundedCornerShape(18.dp)).pressable(pressedScale = 0.95f) { theme { it.copy(preset = preset) } }
+                        .border(if (on) 2.dp else 1.dp, if (on) p.accent else p.line, RoundedCornerShape(18.dp)).padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(width = 76.dp, height = 52.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (pal.glass) Color(0xFF3A4A66) else pal.bg),
+                    ) {
+                        Box(Modifier.align(Alignment.BottomStart).padding(8.dp).size(14.dp).clip(CircleShape).background(pal.accent))
+                        Box(Modifier.align(Alignment.TopStart).padding(8.dp).size(width = 30.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(pal.text.copy(alpha = 0.8f)))
+                    }
+                    Text(Palettes.names[preset] ?: "", color = p.text, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp), maxLines = 1)
+                }
+            }
+        }
+        SectionLabel("Background")
+        ChoiceChips(
+            listOf(Background.SOLID to "Solid", Background.GRADIENT to "Gradient", Background.WALLPAPER to "Wallpaper"),
+            t.background, { b -> theme { it.copy(background = b) } },
+        )
+        if (t.background == Background.WALLPAPER || t.preset == ThemePreset.GLASS) {
+            SliderRow("Wallpaper dim", t.wallpaperDim, 0f..0.8f, "${(t.wallpaperDim * 100).roundToInt()}%") { v -> theme { it.copy(wallpaperDim = v) } }
+        }
+        SectionLabel("Accent colour")
+        val accents = listOf<Long?>(null, 0xFFFFB454, 0xFFFF6B6B, 0xFFE879F9, 0xFFA78BFA, 0xFF60A5FA, 0xFF34D399, 0xFFA3E635)
+        FlowRow(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            accents.forEach { c ->
+                val on = t.accentOverride == c
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .background(c?.let { Color(it.toInt()) } ?: p.text.copy(alpha = 0.12f))
+                        .border(if (on) 3.dp else 1.dp, if (on) p.text else p.line, CircleShape)
+                        .pressable(pressedScale = 0.9f) { theme { it.copy(accentOverride = c) } },
+                    contentAlignment = Alignment.Center,
+                ) { if (c == null) Text("A", color = p.textDim, fontSize = 14.sp) }
+            }
+        }
+
+        SectionLabel("Clock")
+        ChoiceChips(
+            listOf(ClockStyle.THIN to "Thin", ClockStyle.BOLD_STACK to "Bold stack", ClockStyle.MONO to "Mono"),
+            h.clockStyle, { v -> home { it.copy(clockStyle = v) } },
+        )
+        ChoiceChips(listOf<Pair<Boolean?, String>>(null to "System", false to "12 hour", true to "24 hour"), h.use24h, { v -> home { it.copy(use24h = v) } })
+        ToggleRow("Show seconds", checked = h.showSeconds) { v -> home { it.copy(showSeconds = v) } }
+        ToggleRow("Show date", checked = h.showDate) { v -> home { it.copy(showDate = v) } }
+
+        SectionLabel("App list")
+        ChoiceChips(listOf(HAlign.START to "Left", HAlign.CENTER to "Centre", HAlign.END to "Right"), h.align, { v -> home { it.copy(align = v) } })
+        SliderRow("Text size", h.listSizeSp.toFloat(), 18f..44f, "${h.listSizeSp} sp") { v -> home { it.copy(listSizeSp = v.roundToInt()) } }
+        SliderRow("Row spacing", h.listSpacingDp.toFloat(), 2f..24f, "${h.listSpacingDp} dp") { v -> home { it.copy(listSpacingDp = v.roundToInt()) } }
+        ChoiceChips(
+            listOf(200 to "Thin", 300 to "Light", 400 to "Regular", 500 to "Medium", 700 to "Bold"),
+            h.listWeight, { v -> home { it.copy(listWeight = v) } },
+        )
+        ChoiceChips(listOf(TextCaps.NORMAL to "Aa", TextCaps.LOWER to "aa", TextCaps.UPPER to "AA"), h.caps, { v -> home { it.copy(caps = v) } })
+        ToggleRow("Show app icons", checked = h.showIcons) { v -> home { it.copy(showIcons = v) } }
+        ToggleRow("Fade list edges", "Rows dissolve softly at the top and bottom", h.focusFade) { v -> home { it.copy(focusFade = v) } }
+        ToggleRow("Haptic feedback", checked = h.haptics) { v -> home { it.copy(haptics = v) } }
+    }
+}
+
+@Composable
+fun AboutPage(vm: AppViewModel) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    val version = remember { @Suppress("DEPRECATION") runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
+    PageScaffold("About", onBack = { vm.pop() }) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+            Text("Steadfast Launcher", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Light)
+            Text("Version $version", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            Spacer(Modifier.height(18.dp))
+            Text("A minimalist, distraction-free launcher. No ads, no trackers, no accounts.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
+            Spacer(Modifier.height(18.dp))
+            Text("Licensed under the PolyForm Shield License 1.0.0.", color = p.textDim, fontSize = 14.sp)
+        }
+    }
+}

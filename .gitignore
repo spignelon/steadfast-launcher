@@ -1,0 +1,21 @@
+# Local dev notes (never pushed)
+CLAUDE.md
+
+# Build / IDE
+.gradle/
+build/
+.idea/
+*.iml
+local.properties
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing material
+keystore.properties
+*.jks
+*.keystore
+
+# OS
+.DS_Store

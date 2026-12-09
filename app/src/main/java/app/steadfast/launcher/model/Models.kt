@@ -1,0 +1,81 @@
+package app.steadfast.launcher.model
+
+import kotlinx.serialization.Serializable
+
+/** Identifies one launchable activity for one Android user (personal / work profile). */
+@Serializable
+data class AppRef(val pkg: String, val cls: String, val user: Long, val label: String) {
+    val key: String get() = "$pkg/$cls#$user"
+}
+
+/** A point in time recorded with three clocks so the 7-day lock is hard to cheat. */
+@Serializable
+data class Stamp(val wall: Long, val elapsed: Long, val boot: Int)
+
+@Serializable
+data class LimitLock(val changed: Stamp, val emergency: Stamp? = null)
+
+@Serializable
+data class Profile(
+    val id: String,
+    val name: String,
+    val apps: List<AppRef> = emptyList(),
+    val limit: Int = 8,
+    val distractingKeys: Set<String> = emptySet(),
+    val lock: LimitLock? = null,
+)
+
+@Serializable
+data class AppPrefs(
+    val label: String? = null,
+    /** 0 = no mindful pause, otherwise seconds of pause before launching. */
+    val pauseSeconds: Int = 0,
+)
+
+@Serializable enum class ThemePreset { MIDNIGHT, NORD, DRACULA, GRUVBOX, CATPPUCCIN, ROSEPINE, PAPER, SAND, GLASS, MATERIAL_YOU }
+@Serializable enum class Background { SOLID, GRADIENT, WALLPAPER }
+@Serializable enum class ClockStyle { THIN, BOLD_STACK, MONO }
+@Serializable enum class HAlign { START, CENTER, END }
+@Serializable enum class TextCaps { NORMAL, LOWER, UPPER }
+
+@Serializable
+data class ThemeSettings(
+    val preset: ThemePreset = ThemePreset.MIDNIGHT,
+    val background: Background = Background.GRADIENT,
+    /** Optional ARGB accent override. */
+    val accentOverride: Long? = null,
+    val wallpaperDim: Float = 0.35f,
+)
+
+@Serializable
+data class HomeSettings(
+    val clockStyle: ClockStyle = ClockStyle.THIN,
+    /** null = follow the system 12/24h setting. */
+    val use24h: Boolean? = null,
+    val showSeconds: Boolean = false,
+    val align: HAlign = HAlign.START,
+    val listSizeSp: Int = 30,
+    val listWeight: Int = 300,
+    val listSpacingDp: Int = 10,
+    val caps: TextCaps = TextCaps.NORMAL,
+    val showIcons: Boolean = false,
+    val focusFade: Boolean = true,
+    val haptics: Boolean = true,
+    val showDate: Boolean = true,
+)
+
+@Serializable
+data class Settings(
+    val version: Int = 1,
+    val onboarded: Boolean = false,
+    val profiles: List<Profile> = listOf(Profile(id = "personal", name = "Personal")),
+    val activeProfile: String = "personal",
+    val focusMode: Boolean = false,
+    val appPrefs: Map<String, AppPrefs> = emptyMap(),
+    val theme: ThemeSettings = ThemeSettings(),
+    val home: HomeSettings = HomeSettings(),
+    val clockApp: AppRef? = null,
+    val calendarApp: AppRef? = null,
+) {
+    val profile: Profile get() = profiles.firstOrNull { it.id == activeProfile } ?: profiles.first()
+}
