@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.Route
-import app.steadfast.launcher.data.Fuzzy
+import app.steadfast.launcher.data.HomeSearch
 import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.ui.components.pressable
@@ -48,20 +48,15 @@ import app.steadfast.launcher.ui.theme.SIcon
 import app.steadfast.launcher.ui.theme.SIcons
 
 @Composable
-fun SearchOverlay(vm: AppViewModel, settings: Settings, installed: List<AppRef>, onClose: () -> Unit) {
+fun SearchOverlay(vm: AppViewModel, settings: Settings, homeApps: List<AppRef>, onClose: () -> Unit) {
     val p = LocalPalette.current
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     BackHandler(onBack = onClose)
 
-    val results = remember(query, installed, settings.appPrefs) {
-        val scored = installed.mapNotNull { a ->
-            val label = settings.appPrefs[a.key]?.label ?: a.label
-            val s = Fuzzy.score(label, query)
-            if (s >= 0) Triple(a, label, s) else null
-        }
-        if (query.isBlank()) scored.sortedBy { it.second.lowercase() } else scored.sortedByDescending { it.third }
+    val results = remember(query, homeApps, settings.appPrefs) {
+        HomeSearch.search(homeApps, query) { settings.appPrefs[it.key]?.label ?: it.label }
     }
 
     LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
@@ -86,32 +81,31 @@ fun SearchOverlay(vm: AppViewModel, settings: Settings, installed: List<AppRef>,
         ) {
             SIcon(SIcons.Search, tint = p.textDim, size = 22.dp)
             Box(Modifier.weight(1f).padding(start = 12.dp)) {
-                if (query.isEmpty()) Text("Search apps", color = p.textDim, fontSize = 18.sp)
+                if (query.isEmpty()) Text("Search your apps", color = p.textDim, fontSize = 18.sp)
                 BasicTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 18.sp),
                     cursorBrush = SolidColor(p.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let { open(it.first) } }),
+                    keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let { open(it.app) } }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
             Box(Modifier.pressable(onClick = onClose).padding(4.dp)) { SIcon(SIcons.Close, tint = p.textDim, size = 22.dp, description = "Close search") }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
-            items(results, key = { it.first.key }) { (ref, label, _) ->
-                val onHome = settings.profile.apps.any { it.key == ref.key }
+            items(results, key = { it.app.key }) { hit ->
                 Row(
                     Modifier.fillMaxWidth()
-                        .pressable(pressedScale = 0.98f, onLongClick = {
-                            if (!onHome) vm.toggleHomeApp(ref)
-                        }) { open(ref) }
+                        .pressable(pressedScale = 0.98f) { open(hit.app) }
                         .padding(horizontal = 32.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(label, color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
-                    if (onHome) Text("on home", color = p.textDim, fontSize = 12.sp, letterSpacing = 1.sp)
+                    Text(hit.label, color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
                 }
+            }
+            if (results.isEmpty() && query.isNotBlank()) item("none") {
+                Text("Nothing on your home screen matches.", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
             }
             if (query.isNotBlank() && "settings".startsWith(query.trim().lowercase())) item("settings") {
                 Row(

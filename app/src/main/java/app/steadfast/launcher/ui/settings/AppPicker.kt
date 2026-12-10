@@ -41,15 +41,23 @@ import app.steadfast.launcher.ui.theme.SIcon
 import app.steadfast.launcher.ui.theme.SIcons
 import kotlinx.coroutines.delay
 
-/** Searchable checklist of every installed app with a hard cap on how many can be selected. */
+/**
+ * Searchable checklist of every installed app. [limit] caps how many can be selected (null = no cap).
+ *
+ * With [vm] set (the settings page), tapping an unselected app asks for it to be added after the 7 + 3 day delay
+ * and rows show the state of waiting requests. Without it (first-time setup) selection is immediate.
+ */
 @Composable
 fun AppPicker(
     all: List<AppRef>,
     selected: List<AppRef>,
-    limit: Int,
+    limit: Int?,
     onToggle: (AppRef) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: androidx.compose.ui.unit.Dp = 24.dp,
+    vm: app.steadfast.launcher.AppViewModel? = null,
+    pending: List<app.steadfast.launcher.model.PendingApp> = emptyList(),
+    pendingCount: Int = 0,
 ) {
     val p = LocalPalette.current
     val haptic = LocalHapticFeedback.current
@@ -60,6 +68,9 @@ fun AppPicker(
     val shown = remember(all, query) {
         if (query.isBlank()) all else all.mapNotNull { a -> Fuzzy.score(a.label, query).takeIf { it >= 0 }?.let { a to it } }.sortedByDescending { it.second }.map { it.first }
     }
+    val pendingByKey = remember(pending) { pending.associateBy { it.app.key } }
+    val now = if (vm != null && pending.isNotEmpty()) rememberStampNow(vm, 1000).value else null
+    var expanded by remember { mutableStateOf<String?>(null) }
     val counterColor by animateColorAsState(if (flashLimit) Color(0xFFFF6B6B) else p.accent, label = "counter")
 
     Column(modifier) {
@@ -78,33 +89,49 @@ fun AppPicker(
                 }
             }
             Text(
-                "${selected.size}/$limit", color = counterColor, fontSize = 20.sp, fontWeight = FontWeight.Medium,
+                if (limit == null) "${selected.size} selected" else "${selected.size + pendingCount}/$limit", color = counterColor, fontSize = 20.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 16.dp),
             )
         }
         if (flashLimit) Text(
-            "Limit reached. Remove an app first.", color = Color(0xFFFF6B6B), fontSize = 13.sp,
+            "Your home is full. Remove an app first.", color = Color(0xFFFF6B6B), fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
         )
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomPadding)) {
             items(shown, key = { it.key }) { ref ->
                 val on = ref.key in selectedKeys
-                Row(
-                    Modifier.fillMaxWidth().pressable(pressedScale = 0.985f) {
-                        if (!on && selected.size >= limit) {
-                            haptic.performHapticFeedback(HapticFeedbackType.Reject)
-                            flashLimit = true
-                        } else onToggle(ref)
-                    }.padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(ref.label, color = p.text, fontSize = 18.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                    Box(
-                        Modifier.size(26.dp).clip(CircleShape)
-                            .background(if (on) p.accent else Color.Transparent)
-                            .border(1.5.dp, if (on) p.accent else p.text.copy(alpha = 0.25f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { if (on) SIcon(SIcons.Check, tint = p.onAccent, size = 16.dp, strokeWidth = 2.6f) }
+                val waiting = pendingByKey[ref.key]
+                Column(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().pressable(pressedScale = 0.985f) {
+                            when {
+                                waiting != null -> expanded = if (expanded == ref.key) null else ref.key
+                                !on && limit != null && selected.size + pendingCount >= limit -> {
+                                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                                    flashLimit = true
+                                }
+                                else -> onToggle(ref)
+                            }
+                        }.padding(horizontal = 24.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(ref.label, color = p.text, fontSize = 18.sp, maxLines = 1)
+                            if (waiting != null && now != null) Text(pendingStatus(waiting, now), color = p.textDim, fontSize = 12.sp, maxLines = 1)
+                        }
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape)
+                                .background(if (on) p.accent else Color.Transparent)
+                                .border(1.5.dp, if (on || waiting != null) p.accent else p.text.copy(alpha = 0.25f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (on) SIcon(SIcons.Check, tint = p.onAccent, size = 16.dp, strokeWidth = 2.6f)
+                            else if (waiting != null) SIcon(SIcons.Clock, tint = p.accent, size = 14.dp)
+                        }
+                    }
+                    if (waiting != null && now != null && expanded == ref.key) {
+                        PendingControls(vm!!, waiting, now, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), showStatus = false)
+                    }
                 }
             }
         }

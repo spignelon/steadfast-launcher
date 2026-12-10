@@ -1,6 +1,12 @@
 package app.steadfast.launcher.data
 
 import app.steadfast.launcher.model.AppFont
+import app.steadfast.launcher.model.AppRef
+import app.steadfast.launcher.model.GestureAction
+import app.steadfast.launcher.model.GestureSettings
+import app.steadfast.launcher.model.GestureType
+import app.steadfast.launcher.model.PendingApp
+import app.steadfast.launcher.model.Slot
 import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.CardPrefs
 import app.steadfast.launcher.model.CardType
@@ -29,7 +35,7 @@ data class Backup(
 ) {
     companion object {
         const val FORMAT = "steadfast-backup"
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }
 
@@ -71,8 +77,13 @@ object BackupCodec {
         }.ifEmpty { listOf(Profile(id = "personal", name = "Personal")) }
         val active = if (profiles.any { it.id == s.activeProfile }) s.activeProfile else profiles.first().id
         val cards = CardType.entries.map { type -> s.cards.firstOrNull { it.type == type } ?: CardPrefs(type) }
+        val ids = profiles.mapTo(HashSet()) { it.id }
+        val pending = s.pending
+            .filter { it.slot != Slot.HOME || it.profileId in ids }
+            .distinctBy { if (it.slot == Slot.HOME) "${it.profileId}|${it.app.key}" else it.slot.name }
+            .take(CoolingOffPolicy.MAX_PENDING)
         return s.copy(
-            profiles = profiles, activeProfile = active, cards = cards,
+            profiles = profiles, activeProfile = active, cards = cards, pending = pending,
             scheduleApplied = null, // let the schedule decide afresh on this device
             home = s.home.copy(listSizeSp = s.home.listSizeSp.coerceIn(12, 60), listSpacingDp = s.home.listSpacingDp.coerceIn(0, 40)),
         )
@@ -80,24 +91,15 @@ object BackupCodec {
 
     /**
      * Builds the settings to save after restoring [backup] over [current].
-     * On a fresh install ([freshInstall]) the backup is taken as is. Otherwise no limit can go up, so a restore is never a way around the 7-day lock.
+     *
+     * On a fresh install ([freshInstall]) the backup is taken as is, but anything waiting out its 7 + 3 days starts again,
+     * because stamps from another phone mean nothing here. Otherwise a restore can only take access away or keep it:
+     * no limit goes up, "no count" can't be switched on, and any app the backup would newly put on home or behind a
+     * shortcut or gesture becomes a request that has to wait the full delay. So a restore is never a way around it.
      * Files for pictures and fonts live on this device, so those choices stay as they are here.
      */
     fun merge(current: Settings, backup: Settings, now: Stamp, freshInstall: Boolean): Settings {
-        val clean = sanitize(backup)
-        val localById = current.profiles.associateBy { it.id }
-        val activeLimit = current.profile.limit
-        val profiles = clean.profiles.map { b ->
-            val local = localById[b.id]
-            when {
-                freshInstall -> b.copy(lock = LimitLock(changed = now))
-                local != null -> b.copy(limit = min(b.limit, local.limit), lock = local.lock, apps = b.apps.take(min(b.limit, local.limit)))
-                else -> {
-                    val limit = min(b.limit, activeLimit)
-                    b.copy(limit = limit, lock = LimitLock(changed = now), apps = b.apps.take(limit))
-                }
-            }
-        }
+        val clean = sanitize(SettingsMigration.migrate(backup))
         val theme = clean.theme.copy(
             hasImage = current.theme.hasImage,
             customFontName = current.theme.customFontName,
@@ -108,7 +110,73 @@ object BackupCodec {
                 font = if (it.font == AppFont.CUSTOM && it.customFontName.isEmpty()) AppFont.SYSTEM else it.font,
             )
         }
-        return clean.copy(onboarded = true, profiles = profiles, theme = theme)
+        if (freshInstall) {
+            return clean.copy(
+                onboarded = true, theme = theme,
+                profiles = clean.profiles.map { it.copy(lock = LimitLock(changed = now)) },
+                pending = clean.pending.map { it.copy(requestedAt = now, confirmedAt = null) },
+            )
+        }
+
+        val localById = current.profiles.associateBy { it.id }
+        val requests = mutableListOf<PendingApp>()
+        fun ask(slot: Slot, app: AppRef, profileId: String?) {
+            requests += PendingApp(java.util.UUID.randomUUID().toString(), slot, app, profileId, requestedAt = now)
+        }
+
+        val profiles = clean.profiles.map { b ->
+            val local = localById[b.id]
+            if (local == null) {
+                // A profile this device doesn't have: it comes back empty, and its apps wait their turn.
+                val limit = min(b.limit, current.profile.limit)
+                val unlimitedOk = b.unlimited && current.profile.unlimited
+                b.copy(limit = limit, unlimited = unlimitedOk, lock = LimitLock(changed = now), apps = emptyList()).also {
+                    b.apps.take(if (unlimitedOk) CoolingOffPolicy.MAX_PENDING else limit).forEach { a -> ask(Slot.HOME, a, b.id) }
+                }
+            } else {
+                val localKeys = local.apps.mapTo(HashSet()) { it.key }
+                val limit = if (local.unlimited && b.unlimited) local.limit else if (local.unlimited) b.limit else min(b.limit, local.limit)
+                val unlimited = local.unlimited && b.unlimited
+                val kept = b.apps.filter { it.key in localKeys }.let { if (unlimited) it else it.take(limit) }
+                // Apps the backup has on home that aren't here are requests, as long as they'd fit.
+                val room = if (unlimited) Int.MAX_VALUE else limit - kept.size
+                b.apps.filter { it.key !in localKeys }.take(maxOf(room, 0)).forEach { a -> ask(Slot.HOME, a, b.id) }
+                b.copy(limit = limit, unlimited = unlimited, lock = local.lock, apps = kept)
+            }
+        }
+
+        fun shortcut(slot: Slot, now_: AppRef?, wanted: AppRef?): AppRef? = when {
+            wanted == null || wanted.key == now_?.key -> wanted
+            else -> { ask(slot, wanted, null); now_ }
+        }
+        val cg = current.gestures
+        val bg = clean.gestures
+        fun gesture(slot: Slot, cur: GestureAction, wanted: GestureAction): GestureAction =
+            if (wanted.type != GestureType.APP) wanted
+            else if (wanted.app != null && wanted.app.key == cur.app?.key && cur.type == GestureType.APP) wanted
+            else { wanted.app?.let { ask(slot, it, null) }; if (cur.type == GestureType.APP) cur else GestureAction() }
+        val clock = shortcut(Slot.CLOCK, current.clockApp, clean.clockApp)
+        val calendar = shortcut(Slot.CALENDAR, current.calendarApp, clean.calendarApp)
+        val weather = shortcut(Slot.WEATHER, current.weatherApp, clean.weatherApp)
+        val gestures = GestureSettings(
+            swipeUp = gesture(Slot.SWIPE_UP, cg.swipeUp, bg.swipeUp),
+            swipeDown = gesture(Slot.SWIPE_DOWN, cg.swipeDown, bg.swipeDown),
+            swipeLeft = gesture(Slot.SWIPE_LEFT, cg.swipeLeft, bg.swipeLeft),
+            swipeRight = gesture(Slot.SWIPE_RIGHT, cg.swipeRight, bg.swipeRight),
+            doubleTap = gesture(Slot.DOUBLE_TAP, cg.doubleTap, bg.doubleTap),
+        )
+
+        // Requests already waiting on this device stay exactly as they are; new ones join them.
+        val ids = profiles.mapTo(HashSet()) { it.id }
+        var pending = current.pending.filter { it.slot != Slot.HOME || it.profileId in ids }
+        for (r in requests) {
+            if (pending.size >= CoolingOffPolicy.MAX_PENDING) break
+            pending = CoolingOffPolicy.request(pending, r.slot, r.app, r.profileId, now, r.id)
+        }
+        return clean.copy(
+            onboarded = true, profiles = profiles, theme = theme, gestures = gestures,
+            clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending,
+        )
     }
 
     /** Items from the backup that aren't here yet are added; items already here are left alone. */

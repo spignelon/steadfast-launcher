@@ -73,11 +73,10 @@ fun NoteEditor(vm: AppViewModel) {
     val context = LocalContext.current
     val id = vm.editingNoteId
     val notes by vm.notes.collectAsStateWithLifecycle()
-    val note = notes.firstOrNull { it.id == id }
-    if (id == null || note == null) {
-        LaunchedEffect(Unit) { vm.pop() }
-        return
-    }
+    // A note created a moment ago may not have reached the store yet: fall back to the in-memory draft.
+    // Never pop from here: the exit animation keeps this composable alive after the page has been popped.
+    val note = notes.firstOrNull { it.id == id } ?: vm.draftNote?.takeIf { it.id == id }
+    if (id == null || note == null) return
     var title by remember(id) { mutableStateOf(note.title) }
     var body by remember(id) { mutableStateOf(note.body) }
     var menu by remember { mutableStateOf(false) }
@@ -85,7 +84,14 @@ fun NoteEditor(vm: AppViewModel) {
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     // A brand-new note opens ready to type.
-    LaunchedEffect(id) { if (note.isBlank) titleFocus.requestFocus() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(id) {
+        androidx.compose.runtime.withFrameNanos { }  // let the field attach first
+        if (note.isBlank && vm.stack.lastOrNull() == app.steadfast.launcher.Route.NOTE_EDIT) {
+            titleFocus.requestFocus()
+            keyboard?.show()
+        }
+    }
 
     // Auto-save shortly after typing stops.
     LaunchedEffect(title, body) {
@@ -115,7 +121,7 @@ fun NoteEditor(vm: AppViewModel) {
                 Box(Modifier.size(48.dp).clip(CircleShape).pressable { menu = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Share, p.textDim, size = 22.dp, description = "Share or export") }
                 Box(Modifier.size(48.dp).clip(CircleShape).pressable { if (current.isBlank) close() else confirmDelete = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 22.dp, description = "Delete note") }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 Box {
                     if (title.isEmpty()) Text("Title", color = p.textDim.copy(alpha = 0.7f), fontSize = 28.sp, fontWeight = FontWeight.Light)
                     BasicTextField(
@@ -126,9 +132,15 @@ fun NoteEditor(vm: AppViewModel) {
                         modifier = Modifier.fillMaxWidth().focusRequester(titleFocus),
                     )
                 }
-                Box(Modifier.padding(top = 12.dp).heightIn(min = 320.dp)) {
+                // The body fills all the remaining space, so a tap anywhere in it puts the cursor in (the field scrolls itself).
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().weight(1f)) {
                     if (body.isEmpty()) Text("Write something…", color = p.textDim.copy(alpha = 0.7f), fontSize = 17.sp)
-                    BasicTextField(body, { body = it }, textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 17.sp, lineHeight = 26.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth().focusRequester(bodyFocus))
+                    BasicTextField(
+                        body, { body = it },
+                        textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 17.sp, lineHeight = 26.sp),
+                        cursorBrush = SolidColor(p.accent),
+                        modifier = Modifier.fillMaxSize().focusRequester(bodyFocus),
+                    )
                 }
             }
         }

@@ -45,7 +45,9 @@ import app.steadfast.launcher.ui.cards.title
 import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.ClockStyle
 import app.steadfast.launcher.model.HAlign
+import app.steadfast.launcher.model.Profile
 import app.steadfast.launcher.model.Settings
+import app.steadfast.launcher.model.Slot
 import app.steadfast.launcher.model.TextCaps
 import app.steadfast.launcher.model.ThemePreset
 import app.steadfast.launcher.ui.components.ChoiceChips
@@ -67,6 +69,21 @@ import app.steadfast.launcher.ui.theme.SIcons
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+/** "5 of 8 apps", or "5 apps" when the profile has no count. */
+fun Profile.countLabel(): String = if (unlimited) "${apps.size} apps" else "${apps.size} of $limit apps"
+
+private fun Slot.title(): String = when (this) {
+    Slot.HOME -> "Home app"
+    Slot.CLOCK -> "Clock app"
+    Slot.CALENDAR -> "Calendar app"
+    Slot.WEATHER -> "Weather app"
+    Slot.SWIPE_UP -> "Swipe up"
+    Slot.SWIPE_DOWN -> "Swipe down"
+    Slot.SWIPE_LEFT -> "Swipe left"
+    Slot.SWIPE_RIGHT -> "Swipe right"
+    Slot.DOUBLE_TAP -> "Double tap"
+}
+
 fun formatDuration(ms: Long): String {
     val s = ms / 1000
     val d = s / 86400
@@ -85,16 +102,28 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
     val default = rememberDefaultLauncher()
     PageScaffold("Settings", onBack = { vm.pop() }) {
         SectionLabel("Home")
-        SettingRow("Home apps", "${s.profile.apps.size} of ${s.profile.limit} apps", onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
-        SettingRow("App limit", "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Home apps", s.profile.countLabel(), onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("App limit", if (s.profile.unlimited) "No limit set" else "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Gestures", "Swipes, double tap, lock screen", onClick = { vm.push(Route.GESTURES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Weather", if (s.weather.enabled && s.weather.hasPlace) "On · ${s.weather.place}" else "Temperature and air quality", onClick = { vm.push(Route.WEATHER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Weather app", s.weatherApp?.label ?: "Auto-detect", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.WEATHER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Clock app", s.clockApp?.label ?: "System default", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.CLOCK) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Calendar app", s.calendarApp?.label ?: "System default", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.CALENDAR) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Appearance", "Theme, clock, app list", onClick = { vm.push(Route.APPEARANCE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Cards & layout", "Tasks, notes, timer", onClick = { vm.push(Route.CARDS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("All notes", onClick = { vm.push(Route.NOTES_LIST) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        if (s.pending.isNotEmpty()) {
+            SectionLabel("Waiting to arrive")
+            val now by rememberStampNow(vm, 1000)
+            s.pending.forEach { w ->
+                val where = if (w.slot == Slot.HOME) (s.profiles.firstOrNull { it.id == w.profileId }?.name ?: "Home") else w.slot.title()
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp)) {
+                    Text("${w.app.label} · $where", color = LocalPalette.current.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                    PendingControls(vm, w, now, Modifier.padding(top = 2.dp))
+                }
+            }
+        }
         SectionLabel("Mindfulness")
         SettingRow("Mindful pause", "A breath before distracting apps", onClick = { vm.push(Route.PAUSE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Focus mode", if (s.focusMode) "On · ${s.profile.distractingKeys.size} hidden" else "Off · hides apps you choose", onClick = { vm.push(Route.FOCUS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
@@ -118,7 +147,17 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings) {
     PageScaffold("Home apps", onBack = { vm.pop() }, scroll = false) {
         ChoiceChips(listOf(false to "Choose", true to "Arrange"), arrange, { arrange = it })
         if (!arrange) {
-            AppPicker(installed, s.profile.apps, s.profile.limit, onToggle = vm::toggleHomeApp, modifier = Modifier.weight(1f))
+            val waiting = s.pending.filter { it.slot == Slot.HOME && it.profileId == s.profile.id }
+            val onHomeKeys = s.profile.apps.mapTo(HashSet()) { it.key }
+            Text(
+                "A new app takes 7 days, then you confirm, then 3 more days. Removing one is instant.",
+                color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+            )
+            AppPicker(
+                installed, s.profile.apps, if (s.profile.unlimited) null else s.profile.limit,
+                onToggle = { ref -> if (ref.key in onHomeKeys) vm.removeHomeApp(ref) else vm.requestHomeApp(ref) },
+                modifier = Modifier.weight(1f), vm = vm, pending = waiting, pendingCount = waiting.size,
+            )
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 s.profile.apps.forEachIndexed { i, ref ->
@@ -146,6 +185,18 @@ fun LimitPage(vm: AppViewModel, s: Settings) {
     val canRaise = LimitLockPolicy.canRaiseNow(profile.lock, now)
 
     PageScaffold("App limit", onBack = { vm.pop() }) {
+        if (profile.unlimited) {
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("No limit", color = p.text, fontSize = 48.sp, fontWeight = FontWeight.ExtraLight)
+                Text("Using ${profile.apps.size} apps", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+            Text(
+                "You chose your own apps without a count. New apps still wait 7 days, then 3 more. You can set a limit if you want one; it can't be switched back to none.",
+                color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+            )
+            Box(Modifier.padding(horizontal = 24.dp)) { PillButton("Set a limit of ${maxOf(profile.apps.size, 1)}", onClick = { vm.setLimit(maxOf(profile.apps.size, 1)) }) }
+            return@PageScaffold
+        }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 CircleIconButton("M5 12h14", onClick = { vm.setLimit(profile.limit - 1) }, size = 60.dp, active = false, description = "Lower the limit")

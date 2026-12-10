@@ -9,7 +9,9 @@ import app.steadfast.launcher.model.GestureSettings
 import app.steadfast.launcher.model.GestureType
 import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Note
+import app.steadfast.launcher.model.PendingApp
 import app.steadfast.launcher.model.Profile
+import app.steadfast.launcher.model.Slot
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.Stamp
 import app.steadfast.launcher.model.Task
@@ -17,6 +19,7 @@ import app.steadfast.launcher.model.ThemeSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,7 +59,7 @@ class BackupTest {
     }
 
     @Test fun toleratesUnknownKeysFromFutureMinorVersions() {
-        val text = BackupCodec.encode(Backup()).replace("\"version\": 1", "\"version\": 1,\n  \"brandNewField\": true")
+        val text = BackupCodec.encode(Backup()).replace("\"version\": ${Backup.VERSION}", "\"version\": ${Backup.VERSION},\n  \"brandNewField\": true")
         assertTrue(BackupCodec.decode(text) is BackupResult.Ok)
     }
 
@@ -86,7 +89,7 @@ class BackupTest {
         assertEquals(5, merged.profile.limit)
     }
 
-    @Test fun newProfilesFromABackupAreCappedAtTheActiveLimit() {
+    @Test fun newProfilesFromABackupComeBackEmptyAndTheirAppsWait() {
         val current = settings(limit = 6, apps = 6)
         val backup = current.copy(
             profiles = current.profiles + Profile(id = "trading", name = "Trading", apps = (1..20).map(::app), limit = 20),
@@ -94,8 +97,112 @@ class BackupTest {
         val merged = BackupCodec.merge(current, backup, now, freshInstall = false)
         val trading = merged.profiles.first { it.id == "trading" }
         assertEquals(6, trading.limit)
-        assertEquals(6, trading.apps.size)
+        assertTrue(trading.apps.isEmpty())
         assertEquals(now, trading.lock!!.changed)
+        val waiting = merged.pending.filter { it.profileId == "trading" }
+        assertEquals(6, waiting.size)
+        assertTrue(waiting.all { it.slot == Slot.HOME && it.requestedAt == now && it.confirmedAt == null })
+    }
+
+    @Test fun restoreNeverPutsNewAppsOnHomeButQueuesThem() {
+        val current = settings(limit = 8, apps = 3)
+        val merged = BackupCodec.merge(current, settings(limit = 8, apps = 6), now, freshInstall = false)
+        assertEquals(listOf("pkg1", "pkg2", "pkg3"), merged.profile.apps.map { it.pkg })
+        assertEquals(listOf("pkg4", "pkg5", "pkg6"), merged.pending.map { it.app.pkg })
+    }
+
+    @Test fun restoreCanStillRemoveAndReorderHomeApps() {
+        val current = settings(limit = 8, apps = 4)
+        val backup = current.copy(profiles = listOf(current.profile.copy(apps = listOf(app(3), app(1)))))
+        val merged = BackupCodec.merge(current, backup, now, freshInstall = false)
+        assertEquals(listOf("pkg3", "pkg1"), merged.profile.apps.map { it.pkg })
+        assertTrue(merged.pending.isEmpty())
+    }
+
+    @Test fun queuedAppsRespectTheLimit() {
+        val current = settings(limit = 4, apps = 3)
+        val merged = BackupCodec.merge(current, settings(limit = 4, apps = 4), now, freshInstall = false)
+        assertEquals(1, merged.pending.size)
+        // A full home gets no extra requests: the backup's fourth app doesn't fit.
+        val full = BackupCodec.merge(settings(limit = 3, apps = 3), settings(limit = 3, apps = 4), now, freshInstall = false)
+        assertTrue(full.pending.isEmpty())
+        assertEquals(3, full.profile.apps.size)
+    }
+
+    @Test fun restoreCannotTurnOnNoCountOrRaiseACount() {
+        val counted = settings(limit = 6, apps = 4)
+        val unlimitedBackup = counted.copy(profiles = listOf(counted.profile.copy(unlimited = true, limit = 30)))
+        val merged = BackupCodec.merge(counted, unlimitedBackup, now, freshInstall = false)
+        assertFalse(merged.profile.unlimited)
+        assertEquals(6, merged.profile.limit)
+    }
+
+    @Test fun noCountSurvivesARestoreOnANoCountInstall() {
+        val unl = settings(limit = 8, apps = 4).let { it.copy(profiles = listOf(it.profile.copy(unlimited = true))) }
+        val merged = BackupCodec.merge(unl, unl, now, freshInstall = false)
+        assertTrue(merged.profile.unlimited)
+        assertEquals(4, merged.profile.apps.size)
+    }
+
+    @Test fun shortcutsCannotBeSwappedByRestoring() {
+        val current = settings().copy(calendarApp = app(1), clockApp = app(2))
+        val backup = settings().copy(calendarApp = app(9), clockApp = app(2), weatherApp = app(8))
+        val merged = BackupCodec.merge(current, backup, now, freshInstall = false)
+        assertEquals("pkg1", merged.calendarApp?.pkg)
+        assertEquals("pkg2", merged.clockApp?.pkg)
+        assertNull(merged.weatherApp)
+        assertEquals(setOf(Slot.CALENDAR to "pkg9", Slot.WEATHER to "pkg8"), merged.pending.map { it.slot to it.app.pkg }.toSet())
+    }
+
+    @Test fun shortcutsCanBeClearedByRestoring() {
+        val current = settings().copy(calendarApp = app(1))
+        val merged = BackupCodec.merge(current, settings(), now, freshInstall = false)
+        assertNull(merged.calendarApp)
+    }
+
+    @Test fun gestureAppsCannotBeSwappedByRestoring() {
+        val current = settings().copy(gestures = GestureSettings(swipeUp = GestureAction(GestureType.APP, app(1))))
+        val backup = settings().copy(gestures = GestureSettings(
+            swipeUp = GestureAction(GestureType.APP, app(7)),
+            doubleTap = GestureAction(GestureType.APP, app(6)),
+            swipeDown = GestureAction(GestureType.LOCK),
+        ))
+        val merged = BackupCodec.merge(current, backup, now, freshInstall = false)
+        assertEquals("pkg1", merged.gestures.swipeUp.app?.pkg)
+        assertEquals(GestureType.NONE, merged.gestures.doubleTap.type)
+        assertEquals(GestureType.LOCK, merged.gestures.swipeDown.type) // built-in actions take no extra access
+        assertEquals(setOf(Slot.SWIPE_UP, Slot.DOUBLE_TAP), merged.pending.map { it.slot }.toSet())
+    }
+
+    @Test fun waitingRequestsOnThisDeviceAreNotTouchedByARestore() {
+        val mine = PendingApp("keep", Slot.HOME, app(5), "personal", requestedAt = old)
+        val current = settings(limit = 8, apps = 2).copy(pending = listOf(mine))
+        val merged = BackupCodec.merge(current, settings(limit = 8, apps = 2), now, freshInstall = false)
+        assertEquals(listOf(mine), merged.pending)
+    }
+
+    @Test fun freshInstallRestartsEveryWait() {
+        val confirmed = PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, confirmedAt = old)
+        val merged = BackupCodec.merge(Settings(), settings().copy(pending = listOf(confirmed)), now, freshInstall = true)
+        assertEquals(now, merged.pending.single().requestedAt)
+        assertNull(merged.pending.single().confirmedAt)
+    }
+
+    @Test fun oldBackupsGetTheNewGestureDefaults() {
+        val old1 = settings().copy(version = 1, gestures = GestureSettings(swipeLeft = GestureAction(), swipeRight = GestureAction()))
+        val merged = BackupCodec.merge(Settings(), old1, now, freshInstall = true)
+        assertEquals(GestureType.CAMERA, merged.gestures.swipeLeft.type)
+        assertEquals(GestureType.QUICK_PANEL, merged.gestures.swipeRight.type)
+    }
+
+    @Test fun sanitizeDropsBrokenAndDuplicateRequests() {
+        val a = PendingApp("1", Slot.HOME, app(1), "personal", requestedAt = old)
+        val dup = a.copy(id = "2")
+        val orphan = PendingApp("3", Slot.HOME, app(2), "ghost", requestedAt = old)
+        val c1 = PendingApp("4", Slot.CLOCK, app(3), null, requestedAt = old)
+        val c2 = PendingApp("5", Slot.CLOCK, app(4), null, requestedAt = old)
+        val clean = BackupCodec.sanitize(settings().copy(pending = listOf(a, dup, orphan, c1, c2)))
+        assertEquals(listOf("1", "4"), clean.pending.map { it.id })
     }
 
     @Test fun sanitizeRepairsDamage() {

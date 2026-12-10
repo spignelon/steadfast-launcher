@@ -34,6 +34,8 @@ data class Profile(
     val name: String,
     val apps: List<AppRef> = emptyList(),
     val limit: Int = 8,
+    /** "No count" mode chosen at setup: [limit] is ignored and only the 10-day delay gates new apps. */
+    val unlimited: Boolean = false,
     val distractingKeys: Set<String> = emptySet(),
     val lock: LimitLock? = null,
     val schedule: ProfileSchedule? = null,
@@ -89,24 +91,43 @@ data class HomeSettings(
     val iconPack: String? = null,
 )
 
-@Serializable enum class GestureType { NONE, SEARCH, NOTIFICATIONS, LOCK, SETTINGS, APP }
+@Serializable enum class GestureType { NONE, SEARCH, NOTIFICATIONS, LOCK, SETTINGS, APP, QUICK_PANEL, CAMERA }
 
 @Serializable
 data class GestureAction(val type: GestureType = GestureType.NONE, val app: AppRef? = null)
 
-/** What each gesture does. Everything defaults to off except the long-press for settings, which is built in. */
+/** What each gesture does. Swipe right opens the quick panel and swipe left the camera; the rest are off. The long-press for settings is built in. */
 @Serializable
 data class GestureSettings(
     val swipeUp: GestureAction = GestureAction(),
     val swipeDown: GestureAction = GestureAction(),
-    val swipeLeft: GestureAction = GestureAction(),
-    val swipeRight: GestureAction = GestureAction(),
+    val swipeLeft: GestureAction = GestureAction(GestureType.CAMERA),
+    val swipeRight: GestureAction = GestureAction(GestureType.QUICK_PANEL),
     val doubleTap: GestureAction = GestureAction(),
+)
+
+/** Where an app can be assigned that gives it a way onto the screen. Each one is behind the 7 + 3 day delay. */
+@Serializable enum class Slot { HOME, CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
+
+/**
+ * A request to give [app] access via [slot]. It waits 7 days from [requestedAt]; the user then confirms,
+ * which sets [confirmedAt], and it takes effect 3 days later. It can be cancelled at any time.
+ */
+@Serializable
+data class PendingApp(
+    val id: String,
+    val slot: Slot,
+    val app: AppRef,
+    /** The profile it is for when [slot] is HOME. */
+    val profileId: String? = null,
+    val requestedAt: Stamp,
+    val confirmedAt: Stamp? = null,
 )
 
 @Serializable
 data class Settings(
-    val version: Int = 1,
+    /** 2 = quick panel / camera swipe defaults and the delayed-add model. See SettingsMigration. */
+    val version: Int = CURRENT_VERSION,
     val onboarded: Boolean = false,
     val profiles: List<Profile> = listOf(Profile(id = "personal", name = "Personal")),
     val activeProfile: String = "personal",
@@ -120,6 +141,10 @@ data class Settings(
     val gestures: GestureSettings = GestureSettings(),
     val clockApp: AppRef? = null,
     val calendarApp: AppRef? = null,
+    /** The app opened by tapping the weather line; null = the first installed app that looks like a weather app. */
+    val weatherApp: AppRef? = null,
+    /** Apps waiting out the 7 + 3 day delay before they get a slot. */
+    val pending: List<PendingApp> = emptyList(),
     val layout: LayoutMode = LayoutMode.SCROLL,
     val cards: List<CardPrefs> = listOf(
         CardPrefs(CardType.TODO, expanded = true),
@@ -128,4 +153,6 @@ data class Settings(
     ),
 ) {
     val profile: Profile get() = profiles.firstOrNull { it.id == activeProfile } ?: profiles.first()
+
+    companion object { const val CURRENT_VERSION = 2 }
 }

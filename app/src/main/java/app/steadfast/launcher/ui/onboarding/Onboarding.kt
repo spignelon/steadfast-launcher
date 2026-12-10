@@ -44,7 +44,7 @@ import app.steadfast.launcher.ui.settings.AppPicker
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SIcons
 
-private const val STEPS = 4
+private const val STEPS = 4 // welcome, default launcher, count choice, apps
 
 @Composable
 fun Onboarding(vm: AppViewModel) {
@@ -52,10 +52,12 @@ fun Onboarding(vm: AppViewModel) {
     val installed by vm.installed.collectAsStateWithLifecycle()
     var step by remember { mutableIntStateOf(0) }
     var limit by remember { mutableIntStateOf(8) }
+    /** true = a fixed number of apps; false = pick any number, no count. */
+    var counted by remember { mutableStateOf(true) }
     var picked by remember { mutableStateOf(listOf<AppRef>()) }
     val default = rememberDefaultLauncher()
     val restore = app.steadfast.launcher.ui.settings.rememberRestorePicker(vm)
-    BackHandler(enabled = step > 0) { step-- }
+    BackHandler(enabled = step > 0) { step = if (step == 4 && !counted) 2 else step - 1 }
 
     Column(
         Modifier.fillMaxSize().background(if (p.glass) Color(0xFF101015) else p.bg).statusBarsPadding().navigationBarsPadding(),
@@ -64,8 +66,8 @@ fun Onboarding(vm: AppViewModel) {
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.Center) {
             repeat(STEPS) { i ->
                 Box(
-                    Modifier.padding(horizontal = 4.dp).width(if (i == step) 22.dp else 8.dp).height(8.dp)
-                        .background(if (i <= step) p.accent else p.text.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                    Modifier.padding(horizontal = 4.dp).width(if (i == minOf(step, STEPS - 1)) 22.dp else 8.dp).height(8.dp)
+                        .background(if (i <= minOf(step, STEPS - 1)) p.accent else p.text.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
                 )
             }
         }
@@ -92,20 +94,28 @@ fun Onboarding(vm: AppViewModel) {
                     PillButton(if (default.isDefault) "Continue" else "Skip for now", onClick = { step = 2 }, filled = default.isDefault)
                 }
                 2 -> Page(
+                    "Your apps",
+                    "Steadfast only shows the apps you choose. Later, adding an app takes 7 days, then 3 more once you confirm, so choose with care.",
+                ) {
+                    PillButton("Choose a number of apps", onClick = { counted = true; step = 3 })
+                    Spacer(Modifier.height(12.dp))
+                    PillButton("Just pick my apps, no count", onClick = { counted = false; step = 4 }, filled = false)
+                }
+                3 -> Page(
                     "How many apps?",
-                    "Pick the number of apps on your home screen. You can lower it any time, but raising it later is locked for 7 days. Choose with care.",
+                    "Pick the number of apps on your home screen. You can lower it any time, but raising it later is locked for 7 days.",
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                         CircleIconButton(
-                            "M5 12h14", onClick = { if (limit > 3) limit-- }, size = 60.dp,
+                            "M5 12h14", onClick = { if (limit > 3) limit-- }, size = 60.dp, description = "Fewer apps",
                         )
                         Text("$limit", color = p.text, fontSize = 72.sp, fontWeight = FontWeight.ExtraLight, modifier = Modifier.width(110.dp), textAlign = TextAlign.Center)
-                        CircleIconButton(SIcons.Plus, onClick = { if (limit < 30) limit++ }, size = 60.dp)
+                        CircleIconButton(SIcons.Plus, onClick = { if (limit < 30) limit++ }, size = 60.dp, description = "More apps")
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("Most people are happy with 6 to 10", color = p.textDim, fontSize = 14.sp)
                     Spacer(Modifier.height(24.dp))
-                    PillButton("Continue", onClick = { step = 3 })
+                    PillButton("Continue", onClick = { picked = picked.take(limit); step = 4 })
                 }
                 else -> Column(Modifier.fillMaxSize()) {
                     Text(
@@ -113,13 +123,14 @@ fun Onboarding(vm: AppViewModel) {
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 4.dp),
                     )
                     AppPicker(
-                        all = installed, selected = picked, limit = limit, modifier = Modifier.weight(1f),
+                        all = installed, selected = picked, limit = if (counted) limit else null, modifier = Modifier.weight(1f),
                         onToggle = { ref -> picked = if (picked.any { it.key == ref.key }) picked.filterNot { it.key == ref.key } else picked + ref },
                     )
                     Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                         PillButton(
-                            if (picked.isEmpty()) "Skip, add later" else "Done",
-                            onClick = { vm.finishOnboarding(limit, picked) },
+                            if (picked.isEmpty()) "Choose at least one app" else "Done",
+                            onClick = { vm.finishOnboarding(if (counted) limit else null, picked) },
+                            enabled = picked.isNotEmpty(),
                         )
                     }
                 }

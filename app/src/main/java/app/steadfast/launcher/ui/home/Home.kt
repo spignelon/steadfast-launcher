@@ -181,6 +181,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     var searchOpen by remember { mutableStateOf(false) }
     var actionsFor by remember { mutableStateOf<AppRef?>(null) }
     var renaming by remember { mutableStateOf<AppRef?>(null) }
+    var quickOpen by remember { mutableStateOf(false) }
 
     // A launcher is never "left open" for typing: drop focus and the keyboard when Home is pressed or we stop.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -192,6 +193,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     LaunchedEffect(Unit) {
         vm.homePressed.collect {
             searchOpen = false
+            quickOpen = false
             actionsFor = null
             focusManager.clearFocus(force = true)
             keyboard?.hide()
@@ -205,12 +207,24 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     fun runGesture(action: GestureAction) {
         if (action.type == GestureType.NONE) return
         if (settings.home.haptics) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-        if (action.type == GestureType.SEARCH) searchOpen = true else vm.runSystemGesture(action)
+        when (action.type) {
+            GestureType.SEARCH -> searchOpen = true
+            GestureType.QUICK_PANEL -> quickOpen = true
+            else -> vm.runSystemGesture(action)
+        }
     }
     fun openCalendar() {
         val app = settings.calendarApp
         if (app != null && vm.launch(app)) return
         start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
+    }
+    fun openWeather() {
+        // Chosen app first, then anything that calls itself a weather app (Nothing Weather, Google Weather…), else just refresh.
+        val chosen = settings.weatherApp
+        if (chosen != null && vm.launch(chosen)) return
+        val guess = installed.firstOrNull { it.label.contains("weather", ignoreCase = true) }
+        if (guess != null && vm.launch(guess)) return
+        vm.refreshWeather(force = true)
     }
     fun openClock() {
         val app = settings.clockApp
@@ -234,11 +248,14 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
             .fillMaxSize()
             .pointerInput(settings.gestures.doubleTap) {
                 detectTapGestures(
+                    // Taps on an open page (notes, settings…) must not reach the home screen underneath.
                     onLongPress = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        vm.push(Route.SETTINGS)
+                        if (vm.stack.isEmpty()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            vm.push(Route.SETTINGS)
+                        }
                     },
-                    onDoubleTap = if (settings.gestures.doubleTap.type != GestureType.NONE) { _ -> runGesture(settings.gestures.doubleTap) } else null,
+                    onDoubleTap = if (settings.gestures.doubleTap.type != GestureType.NONE) { _ -> if (vm.stack.isEmpty()) runGesture(settings.gestures.doubleTap) } else null,
                 )
             }
             .nestedScroll(overscroll.connection)
@@ -261,7 +278,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                             event.changes.forEach { it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
-                    val blocked = multi || searchOpen || actionsFor != null || renaming != null || vm.stack.isNotEmpty() || vm.pendingPause != null
+                    val blocked = multi || searchOpen || quickOpen || actionsFor != null || renaming != null || vm.stack.isNotEmpty() || vm.pendingPause != null
                     if (blocked) return@awaitEachGesture
                     val dx = last.x - down.position.x
                     val dy = last.y - down.position.y
@@ -281,7 +298,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     ) {
         if (!tabs) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(fadeModifier), contentPadding = padding) {
-                homeItems(vm, settings, homeApps, ::openClock, ::openCalendar) { actionsFor = it }
+                homeItems(vm, settings, homeApps, ::openClock, ::openCalendar, ::openWeather) { actionsFor = it }
                 items(enabledCards, key = { "card-${it.type}" }) { prefs -> CardItem(vm, prefs, collapsible = true) }
             }
         } else {
@@ -294,7 +311,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                 }
                 if (group == null) {
                     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(fadeModifier), contentPadding = padding) {
-                        homeItems(vm, settings, homeApps, ::openClock, ::openCalendar) { actionsFor = it }
+                        homeItems(vm, settings, homeApps, ::openClock, ::openCalendar, ::openWeather) { actionsFor = it }
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize().then(fadeModifier), contentPadding = padding) {
@@ -341,7 +358,21 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
             enter = fadeIn() + scaleIn(initialScale = 0.96f),
             exit = fadeOut() + scaleOut(targetScale = 0.96f),
         ) {
-            SearchOverlay(vm, settings, installed, onClose = { searchOpen = false })
+            SearchOverlay(vm, settings, homeApps, onClose = { searchOpen = false })
+        }
+
+        SheetHost(visible = quickOpen, onDismiss = { quickOpen = false }) {
+            Text("Quick open", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+            SheetAction("Steadfast settings", SIcons.Sliders) { quickOpen = false; vm.push(Route.SETTINGS) }
+            SheetAction("Contacts", SIcons.Contacts) {
+                quickOpen = false
+                vm.launchOrToast(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS), "No contacts app found")
+            }
+            SheetAction("Phone", SIcons.Phone) { quickOpen = false; vm.launchOrToast(Intent(Intent.ACTION_DIAL), "No phone app found") }
+            SheetAction("Messages", SIcons.Message) {
+                quickOpen = false
+                vm.launchOrToast(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING), "No messages app found")
+            }
         }
 
         val renameTarget = renaming
@@ -372,7 +403,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                     vm.setDistracting(target, !isDistracting); actionsFor = null
                 }
                 SheetAction("Remove from home", SIcons.Close) {
-                    vm.toggleHomeApp(target); actionsFor = null
+                    vm.removeHomeApp(target); actionsFor = null
                 }
                 SheetAction("App info", SIcons.Info) {
                     vm.openAppInfo(target); actionsFor = null
@@ -412,6 +443,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
     homeApps: List<AppRef>,
     openClock: () -> Unit,
     openCalendar: () -> Unit,
+    openWeather: () -> Unit,
     onLongClick: (AppRef) -> Unit,
 ) {
     val home = settings.home
@@ -419,7 +451,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
         ClockHeader(home, onClockClick = openClock, onDateClick = openCalendar, modifier = Modifier.fillMaxWidth())
         if (settings.weather.enabled && settings.weather.hasPlace) {
             val snap by vm.weather.collectAsStateWithLifecycle()
-            WeatherLine(snap, settings.weather, home.align.arrangement(), onClick = { vm.refreshWeather(force = true) })
+            WeatherLine(snap, settings.weather, home.align.arrangement(), onClick = openWeather, onLongClick = { vm.refreshWeather(force = true) })
         }
         Spacer(Modifier.height(if (settings.profiles.size > 1 || settings.focusMode) 22.dp else 36.dp))
     }
@@ -459,20 +491,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
     }
 }
 
-/** One quiet line under the date: "18° Partly cloudy · AQI 42 Good". Tap to refresh. */
+/** One quiet line under the date: "18° Partly cloudy · AQI 42 Good". Tap opens the weather app, long-press refreshes. */
 @Composable
-private fun WeatherLine(snap: WeatherSnapshot, w: WeatherSettings, arrangement: Arrangement.Horizontal, onClick: () -> Unit) {
+private fun WeatherLine(snap: WeatherSnapshot, w: WeatherSettings, arrangement: Arrangement.Horizontal, onClick: () -> Unit, onLongClick: () -> Unit) {
     val p = LocalPalette.current
     val text = WeatherParsing.summary(snap, w.fahrenheit, w.aqiScale)
     if (text.isEmpty()) return
     val aqi = WeatherParsing.aqiValue(snap, w.aqiScale)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(top = 4.dp).pressable(pressedScale = 0.97f, onClick = onClick),
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(top = 4.dp).pressable(pressedScale = 0.97f, onLongClick = onLongClick, onClick = onClick),
         horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text, color = p.textDim, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { contentDescription = "Weather: $text. Double tap to refresh." },
+            modifier = Modifier.semantics { contentDescription = "Weather: $text. Double tap to open the weather app. Touch and hold to refresh." },
         )
         if (aqi != null && w.aqiScale == AqiScale.US && aqi > 100) Text("  !", color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }

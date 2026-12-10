@@ -9,31 +9,32 @@ A calm, minimalist Android launcher for the apps you actually need. Built from s
   <img src="docs/screenshots/appearance.png" width="23%" alt="Themes and backgrounds">
 </p>
 
-> Status: v1.0. Every feature below is built, tested on Android 8.0 and Android 16 emulators, and released as a signed APK on the Releases page.
+> Status: v1.1. Every feature below is built, tested on Android 8.0 and Android 16 emulators, and released as a signed APK on the Releases page.
 
 ## Idea
 
-Most minimalist launchers cap your home screen at a fixed number of apps. Steadfast lets *you* choose the number (3–30), then holds you to it: you can swap apps freely, but **raising the limit is locked for 7 days**. An office worker might want Teams, Outlook and a few personal apps; a trader might want something else. The limit is yours, and the friction is deliberate.
+Most minimalist launchers cap your home screen at a fixed number of apps. Steadfast lets *you* choose the number (3–30), or just pick the apps you want with no count, then holds you to it: **adding an app takes 7 days, then 3 more once you confirm**, and raising the limit is locked for 7 days. Removing things is always instant. An office worker might want Teams, Outlook and a few personal apps; a trader might want something else. The limit is yours, and the friction is deliberate.
 
 ## Features
 
 Available now:
 - Single-screen home with a large clock and date; tap the clock for alarms, tap the date for your calendar app
-- Configurable app limit with a 7-day raise lock, plus an emergency unlock that makes you wait 10 minutes
+- Configurable app limit (or no count at all) with a 7-day raise lock, plus an emergency unlock that makes you wait 10 minutes
+- **10-day delay for anything that adds access**: a new home app, or a new app behind the clock, calendar, weather or a gesture, waits 7 days, then you confirm, then it waits 3 more. You can cancel any time, or start the 7 days over. Removing an app is instant
 - Phone, search and camera in a bottom bar, and a one-tap **focus mode** that hides apps you marked as distracting
-- Fuzzy search across every installed app, including work-profile apps
+- Fuzzy search over the apps on your home screen only. It is not a way to reach apps you haven't chosen
 - 10 themes (Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass, Material You), custom accent, three clock styles, adjustable app-list typography
 - Collapsible **Tasks** (swipe to complete or delete with Undo, due dates) and **Notes** (pin, share, export as Markdown or text), as one scrolling page or as swipeable tabs
 - **Stopwatch** with laps, **countdown timer**, and **Pomodoro** (25/5, 50/10, 90/20 or custom) that keep running and alert you even when the app is closed
 - **Profiles** (Work, Personal, Trading and more), each with its own apps, limit and hidden-in-focus list. Switch from chips on the home screen, or set a day-and-time schedule that switches for you
 - **Mindful pause**: a 5, 10 or 30 second breathing countdown before chosen apps open. Set it per app, with "Not now" always available
 - **Focus mode** with a per-profile hidden-apps list and a status line on the home screen; rename any app from its long-press menu
-- **Weather and air quality** under the clock, from Open-Meteo (no account or key). Pick a city or use one-shot approximate location. °C/°F and US/European AQI
+- **Weather and air quality** under the clock, from Open-Meteo (no account or key). Tap it to open your weather app (chosen in settings, or found automatically); touch and hold refreshes. Pick a city or use one-shot approximate location. °C/°F and US/European AQI. Tap the line to open your weather app (chosen in settings, or found automatically); touch and hold refreshes
 - **Choose your clock and calendar apps**: the clock opens the app you pick, and so does the date
 - **Looks**: ten themes (including Material You and a frosted Glass), five bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) plus your own TTF/OTF, five clock styles (thin, bold stack, mono, analog, words), and backgrounds: solid, gradient, slowly drifting gradient, system wallpaper, or your own picture with blur and dim
-- **Gestures** (all optional): double tap, swipe up, down, left and right can each open search, pull down notifications, lock the screen, open settings, or launch an app. Touch and hold always opens settings
+- **Gestures**: swipe right opens a quick panel (Steadfast settings, contacts, phone, messages) and swipe left opens the camera. Double tap and swipes up/down are off until you set them, and every gesture can open search, notifications, lock the screen, settings, or an app (delayed like any new app). Touch and hold always opens settings
 - **Icon packs**: works with ADW/Nova-style icon packs
-- **Backup and restore** to one readable JSON file (settings, tasks and notes) using the system file picker. Restoring can't be used to get around the 7-day limit lock, and you can restore straight from the welcome screen on a new phone
+- **Backup and restore** to one readable JSON file (settings, tasks and notes) using the system file picker. Restoring can't be used to get around the limit lock or the 10-day delay (apps a backup would add are queued as new requests), and you can restore straight from the welcome screen on a new phone
 - **Accessible**: labelled controls for TalkBack, custom actions on tasks (the swipe gestures aren't required), scales cleanly with large system text
 - Small and quick: the release APK is about 1.8 MB, with no Google Play Services, analytics or ad libraries
 - Works on Android 8.0+ and targets Android 16; no broad `QUERY_ALL_PACKAGES` permission

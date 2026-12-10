@@ -65,7 +65,7 @@ fun SteadfastRoot(vm: AppViewModel) {
     // Profile schedules: check when we come to the front and every 30 seconds while visible.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); vm.refreshWeather(); delay(30_000) } }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); vm.tickPending(); vm.refreshWeather(); delay(30_000) } }
     }
 
     SteadfastTheme(s.theme) {

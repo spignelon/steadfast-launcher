@@ -12,6 +12,9 @@ import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.AppFont
 import android.app.Application
 import app.steadfast.launcher.data.Backup
+import app.steadfast.launcher.data.CoolingOffPolicy
+import app.steadfast.launcher.data.SettingsMigration
+import app.steadfast.launcher.model.Slot
 import app.steadfast.launcher.data.BackupCodec
 import app.steadfast.launcher.data.BackupResult
 import android.content.Intent
@@ -52,7 +55,18 @@ import kotlinx.coroutines.launch
 
 enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP }
 
-enum class ChooserTarget { CLOCK, CALENDAR, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
+enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
+
+fun ChooserTarget.slot(): Slot = when (this) {
+    ChooserTarget.CLOCK -> Slot.CLOCK
+    ChooserTarget.CALENDAR -> Slot.CALENDAR
+    ChooserTarget.WEATHER -> Slot.WEATHER
+    ChooserTarget.SWIPE_UP -> Slot.SWIPE_UP
+    ChooserTarget.SWIPE_DOWN -> Slot.SWIPE_DOWN
+    ChooserTarget.SWIPE_LEFT -> Slot.SWIPE_LEFT
+    ChooserTarget.SWIPE_RIGHT -> Slot.SWIPE_RIGHT
+    ChooserTarget.DOUBLE_TAP -> Slot.DOUBLE_TAP
+}
 
 private const val MAX_PROFILES = 6
 
@@ -247,23 +261,47 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun chooseApp(target: ChooserTarget) { chooserTarget = target; push(Route.CHOOSE_APP) }
 
-    fun setChosenApp(target: ChooserTarget, ref: AppRef?) = update { s ->
-        fun g(a: GestureAction) = if (ref != null) GestureAction(GestureType.APP, ref) else a
-        val gs = s.gestures
-        when (target) {
-            ChooserTarget.CLOCK -> s.copy(clockApp = ref)
-            ChooserTarget.CALENDAR -> s.copy(calendarApp = ref)
-            ChooserTarget.SWIPE_UP -> s.copy(gestures = gs.copy(swipeUp = g(gs.swipeUp)))
-            ChooserTarget.SWIPE_DOWN -> s.copy(gestures = gs.copy(swipeDown = g(gs.swipeDown)))
-            ChooserTarget.SWIPE_LEFT -> s.copy(gestures = gs.copy(swipeLeft = g(gs.swipeLeft)))
-            ChooserTarget.SWIPE_RIGHT -> s.copy(gestures = gs.copy(swipeRight = g(gs.swipeRight)))
-            ChooserTarget.DOUBLE_TAP -> s.copy(gestures = gs.copy(doubleTap = g(gs.doubleTap)))
-        }
+    /** The app currently assigned to [target], or null for "system default" / not an app. */
+    fun currentApp(s: Settings, target: ChooserTarget): AppRef? = when (target) {
+        ChooserTarget.CLOCK -> s.clockApp
+        ChooserTarget.CALENDAR -> s.calendarApp
+        ChooserTarget.WEATHER -> s.weatherApp
+        ChooserTarget.SWIPE_UP -> s.gestures.swipeUp.app
+        ChooserTarget.SWIPE_DOWN -> s.gestures.swipeDown.app
+        ChooserTarget.SWIPE_LEFT -> s.gestures.swipeLeft.app
+        ChooserTarget.SWIPE_RIGHT -> s.gestures.swipeRight.app
+        ChooserTarget.DOUBLE_TAP -> s.gestures.doubleTap.app
     }
 
+    /**
+     * Choosing the system default (null) takes effect at once because it only removes access. Choosing an app queues a
+     * request that waits 7 days, then needs confirming, then 3 more days (see CoolingOffPolicy).
+     */
+    fun setChosenApp(target: ChooserTarget, ref: AppRef?) {
+        if (ref == null) {
+            update { s ->
+                when (target) {
+                    ChooserTarget.CLOCK -> s.copy(clockApp = null)
+                    ChooserTarget.CALENDAR -> s.copy(calendarApp = null)
+                    ChooserTarget.WEATHER -> s.copy(weatherApp = null)
+                    else -> s
+                }.copy(pending = s.pending.filterNot { it.slot == target.slot() })
+            }
+            return
+        }
+        val cur = settings.value ?: return
+        if (currentApp(cur, target)?.key == ref.key) return
+        val stamp = now(); val id = UUID.randomUUID().toString()
+        update { s -> s.copy(pending = CoolingOffPolicy.request(s.pending, target.slot(), ref, null, stamp, id)) }
+        toast("Requested. It can be confirmed in 7 days.")
+    }
+
+    /** Sets a built-in gesture action. App actions go through [setChosenApp] and the delay instead. */
     fun setGesture(target: ChooserTarget, action: GestureAction) = update { s ->
+        if (action.type == GestureType.APP) return@update s
         val gs = s.gestures
         s.copy(
+            pending = s.pending.filterNot { it.slot == target.slot() },
             gestures = when (target) {
                 ChooserTarget.SWIPE_UP -> gs.copy(swipeUp = action)
                 ChooserTarget.SWIPE_DOWN -> gs.copy(swipeDown = action)
@@ -283,9 +321,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             GestureType.LOCK -> if (!SystemActions.lock(app)) toast("Allow locking in Settings > Gestures first")
             GestureType.SETTINGS -> push(Route.SETTINGS)
             GestureType.APP -> action.app?.let { open(it) }
+            GestureType.CAMERA -> launchOrToast(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "No camera app found")
             else -> return false
         }
         return true
+    }
+
+    /** Starts a system intent, telling the user when nothing can handle it. */
+    fun launchOrToast(intent: Intent, failure: String) {
+        val ok = runCatching { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (!ok) toast(failure)
     }
 
     private fun toast(text: String) {
@@ -317,6 +362,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val left = s.profiles.filterNot { it.id == id }
             s.copy(
                 profiles = left,
+                pending = s.pending.filterNot { it.slot == Slot.HOME && it.profileId == id },
                 activeProfile = if (s.activeProfile == id) (left.firstOrNull { it.schedule == null } ?: left.first()).id else s.activeProfile,
                 scheduleApplied = if (s.scheduleApplied == id) null else s.scheduleApplied,
             )
@@ -361,13 +407,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- home apps & limit ----
 
-    fun toggleHomeApp(ref: AppRef) = updateProfile { p ->
-        val has = p.apps.any { it.key == ref.key }
-        when {
-            has -> p.copy(apps = p.apps.filterNot { it.key == ref.key })
-            p.apps.size >= p.limit -> p
-            else -> p.copy(apps = p.apps + ref)
-        }
+    /** Taking an app off home is immediate. */
+    fun removeHomeApp(ref: AppRef) = updateProfile { p -> p.copy(apps = p.apps.filterNot { it.key == ref.key }) }
+
+    /**
+     * Asks for an app to be added to the active profile's home. It waits 7 days, then needs confirming, then 3 more days.
+     * In count mode it has to fit under the limit together with the requests already waiting.
+     */
+    fun requestHomeApp(ref: AppRef): Boolean {
+        val s = settings.value ?: return false
+        val p = s.profile
+        if (p.apps.any { it.key == ref.key } || s.pending.any { it.slot == Slot.HOME && it.profileId == p.id && it.app.key == ref.key }) return false
+        if (!CoolingOffPolicy.canRequestHome(s, p.id)) { toast("Your home is full. Remove an app first."); return false }
+        val stamp = now(); val id = UUID.randomUUID().toString()
+        update { cur -> cur.copy(pending = CoolingOffPolicy.request(cur.pending, Slot.HOME, ref, p.id, stamp, id)) }
+        toast("Requested. You can confirm it in 7 days.")
+        return true
+    }
+
+    fun confirmPending(id: String) { val t = now(); update { it.copy(pending = CoolingOffPolicy.confirm(it.pending, id, t)) } }
+    fun resetPending(id: String) { val t = now(); update { it.copy(pending = CoolingOffPolicy.reset(it.pending, id, t)) } }
+    fun cancelPending(id: String) = update { it.copy(pending = CoolingOffPolicy.cancel(it.pending, id)) }
+
+    /** Puts requests whose wait is over into effect. Runs with the schedule tick. */
+    fun tickPending() { val t = now(); update { CoolingOffPolicy.apply(it, t) } }
+
+    init {
+        viewModelScope.launch { container.settings.update(SettingsMigration::migrate) }
     }
 
     fun moveHomeApp(index: Int, delta: Int) = updateProfile { p ->
@@ -380,10 +446,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setLimit(newLimit: Int): Boolean {
         val s = settings.value ?: return false
         val p = s.profile
-        if (newLimit == p.limit || newLimit < p.apps.size) return false
+        if (newLimit < p.apps.size || newLimit < 1) return false
+        if (!p.unlimited && newLimit == p.limit) return false
         val now = now()
-        if (newLimit > p.limit && !LimitLockPolicy.canRaiseNow(p.lock, now)) return false
-        updateProfile { it.copy(limit = newLimit, lock = LimitLock(changed = now)) }
+        // Going from "no count" to a number only lowers the ceiling, so it is allowed at once.
+        if (!p.unlimited && newLimit > p.limit && !LimitLockPolicy.canRaiseNow(p.lock, now)) return false
+        updateProfile { it.copy(limit = newLimit, unlimited = false, lock = LimitLock(changed = now)) }
         return true
     }
 
@@ -393,11 +461,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelEmergencyUnlock() = updateProfile { p -> p.copy(lock = p.lock?.copy(emergency = null)) }
 
-    fun finishOnboarding(limit: Int, apps: List<AppRef>) = update { s ->
+    /** [limit] null = "no count": the apps you picked are the ones, and more can only come through the delay. */
+    fun finishOnboarding(limit: Int?, apps: List<AppRef>) = update { s ->
         s.copy(
             onboarded = true,
             profiles = s.profiles.map {
-                if (it.id == s.activeProfile) it.copy(limit = limit, apps = apps, lock = LimitLock(changed = now())) else it
+                if (it.id == s.activeProfile) it.copy(limit = limit ?: maxOf(apps.size, 1), unlimited = limit == null, apps = apps, lock = LimitLock(changed = now())) else it
             },
         )
     }
@@ -526,8 +595,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openNote(id: String) { editingNoteId = id; push(Route.NOTE_EDIT) }
 
+    /** The note just created, shown by the editor until the store has caught up (the write is asynchronous). */
+    var draftNote by mutableStateOf<Note?>(null)
+
     fun newNote() {
         val note = Note(UUID.randomUUID().toString(), updated = System.currentTimeMillis())
+        draftNote = note
         viewModelScope.launch { container.notes.update { it.copy(notes = it.notes + note) } }
         openNote(note.id)
     }

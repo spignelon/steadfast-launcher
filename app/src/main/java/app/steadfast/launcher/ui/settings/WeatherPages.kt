@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.ChooserTarget
+import app.steadfast.launcher.slot
 import app.steadfast.launcher.data.WeatherParsing
 import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.AqiScale
@@ -159,30 +161,44 @@ fun WeatherPage(vm: AppViewModel, s: Settings) {
     }
 }
 
-/** Pick the app that opens when you tap the clock or the date. */
+/** Pick the app that opens from a shortcut or gesture. A new app only arrives after the 7 + 3 day wait. */
 @Composable
 fun AppChooserPage(vm: AppViewModel, s: Settings) {
     val p = LocalPalette.current
     val target = vm.chooserTarget
     val installed by vm.installed.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
-    val g = s.gestures
-    val current = when (target) {
-        ChooserTarget.CLOCK -> s.clockApp
-        ChooserTarget.CALENDAR -> s.calendarApp
-        ChooserTarget.SWIPE_UP -> g.swipeUp.app
-        ChooserTarget.SWIPE_DOWN -> g.swipeDown.app
-        ChooserTarget.SWIPE_LEFT -> g.swipeLeft.app
-        ChooserTarget.SWIPE_RIGHT -> g.swipeRight.app
-        ChooserTarget.DOUBLE_TAP -> g.doubleTap.app
-    }
-    val isGesture = target != ChooserTarget.CLOCK && target != ChooserTarget.CALENDAR
+    val current = vm.currentApp(s, target)
+    val waiting = s.pending.firstOrNull { it.slot == target.slot() }
+    val hasDefault = target == ChooserTarget.CLOCK || target == ChooserTarget.CALENDAR || target == ChooserTarget.WEATHER
     val shown = remember(installed, query) {
         if (query.isBlank()) installed else installed.mapNotNull { a -> Fuzzy.score(a.label, query).takeIf { it >= 0 }?.let { a to it } }.sortedByDescending { it.second }.map { it.first }
     }
-    fun pick(ref: AppRef?) { vm.setChosenApp(target, ref); vm.pop() }
+    val title = when (target) {
+        ChooserTarget.CLOCK -> "Clock app"
+        ChooserTarget.CALENDAR -> "Calendar app"
+        ChooserTarget.WEATHER -> "Weather app"
+        else -> "Choose an app"
+    }
+    val defaultNote = when (target) {
+        ChooserTarget.CLOCK -> "Opens your alarms"
+        ChooserTarget.CALENDAR -> "Opens your calendar"
+        else -> "Opens your weather app"
+    }
 
-    PageScaffold(if (isGesture) "Choose an app" else if (target == ChooserTarget.CLOCK) "Clock app" else "Calendar app", onBack = { vm.pop() }, scroll = false) {
+    PageScaffold(title, onBack = { vm.pop() }, scroll = false) {
+        if (waiting != null) {
+            val now by rememberStampNow(vm)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).clip(RoundedCornerShape(20.dp)).background(p.text.copy(alpha = 0.07f)).padding(16.dp)) {
+                Text("${waiting.app.label} is waiting", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                PendingControls(vm, waiting, now, Modifier.padding(top = 4.dp))
+            }
+        } else {
+            Text(
+                "A new app takes 7 days, then you confirm, then 3 more days. Switching back to the default is instant.",
+                color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+            )
+        }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).clip(RoundedCornerShape(50)).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -194,12 +210,12 @@ fun AppChooserPage(vm: AppViewModel, s: Settings) {
             }
         }
         LazyColumn(Modifier.weight(1f)) {
-            if (!isGesture) item(key = "default") {
-                ChooserRow(
-                    "System default", if (target == ChooserTarget.CLOCK) "Opens your alarms" else "Opens your calendar", current == null,
-                ) { pick(null) }
+            if (hasDefault) item(key = "default") {
+                ChooserRow("System default", defaultNote, current == null && waiting == null) { vm.setChosenApp(target, null) }
             }
-            items(shown, key = { it.key }) { ref -> ChooserRow(ref.label, null, current?.key == ref.key) { pick(ref) } }
+            items(shown, key = { it.key }) { ref ->
+                ChooserRow(ref.label, if (waiting?.app?.key == ref.key) "Waiting" else null, current?.key == ref.key) { vm.setChosenApp(target, ref) }
+            }
         }
     }
 }

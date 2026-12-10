@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.ChooserTarget
+import app.steadfast.launcher.slot
 import app.steadfast.launcher.gestures.SystemActions
 import app.steadfast.launcher.model.GestureAction
 import app.steadfast.launcher.model.GestureType
@@ -40,6 +41,8 @@ private fun GestureAction.describe(): String = when (type) {
     GestureType.LOCK -> "Locks the screen"
     GestureType.SETTINGS -> "Opens settings"
     GestureType.APP -> app?.let { "Opens ${it.label}" } ?: "Choose an app"
+    GestureType.QUICK_PANEL -> "Shows settings, contacts, phone and messages"
+    GestureType.CAMERA -> "Opens the camera"
 }
 
 @Composable
@@ -60,6 +63,8 @@ fun GesturesPage(vm: AppViewModel, s: Settings) {
         if (notificationsOk) add(GestureType.NOTIFICATIONS to "Notifications")
         add(GestureType.LOCK to "Lock")
         add(GestureType.SETTINGS to "Settings")
+        add(GestureType.QUICK_PANEL to "Quick panel")
+        add(GestureType.CAMERA to "Camera")
         add(GestureType.APP to "App")
     }
 
@@ -68,15 +73,20 @@ fun GesturesPage(vm: AppViewModel, s: Settings) {
         SectionLabel(title)
         ChoiceChips(types, action.type, { t ->
             if (t == GestureType.APP) {
-                vm.setGesture(target, GestureAction(GestureType.APP, action.app))
-                if (action.app == null) vm.chooseApp(target)
+                // An app only arrives after the 7 + 3 day delay, so this just opens the chooser.
+                if (action.type != GestureType.APP) vm.chooseApp(target)
             } else {
                 vm.setGesture(target, GestureAction(t))
                 if (t == GestureType.LOCK && !canLock) askLock.launch(SystemActions.lockPermissionIntent(ctx))
             }
         })
+        val waiting = s.pending.firstOrNull { it.slot == target.slot() }
         if (action.type == GestureType.APP) {
             SettingRow(action.app?.label ?: "No app chosen", "Tap to change", onClick = { vm.chooseApp(target) }) {
+                SIcon(SIcons.Chevron, p.textDim, size = 20.dp)
+            }
+        } else if (waiting != null) {
+            SettingRow("${waiting.app.label} is waiting", "Tap to see the countdown", onClick = { vm.chooseApp(target) }) {
                 SIcon(SIcons.Chevron, p.textDim, size = 20.dp)
             }
         } else if (action.type != GestureType.NONE) {
@@ -87,7 +97,7 @@ fun GesturesPage(vm: AppViewModel, s: Settings) {
 
     PageScaffold("Gestures", onBack = { vm.pop() }) {
         Text(
-            "Everything here is optional. Touch and hold an empty spot on your home screen to open settings, always.",
+            "Everything here is optional. Touch and hold an empty spot on your home screen to open settings, always. Apps chosen here arrive after the same 10 day wait as home apps.",
             color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
         Gesture("Double tap", ChooserTarget.DOUBLE_TAP, g.doubleTap, "Tap twice on an empty part of the screen.")

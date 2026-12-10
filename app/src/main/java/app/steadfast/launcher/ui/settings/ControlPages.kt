@@ -97,7 +97,7 @@ fun ProfilesPage(vm: AppViewModel, s: Settings) {
             SettingRow(
                 prof.name,
                 buildString {
-                    append("${prof.apps.size} of ${prof.limit} apps")
+                    append(prof.countLabel())
                     append(" · ")
                     append(prof.schedule?.let { ProfileSchedules.describe(it) } ?: "Manual")
                 },
@@ -154,7 +154,7 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
                 onClick = if (active) null else ({ vm.switchProfile(prof.id) }),
             )
             SettingRow(
-                "Choose apps", "${prof.apps.size} of ${prof.limit}",
+                "Choose apps", if (prof.unlimited) "${prof.apps.size} apps" else "${prof.apps.size} of ${prof.limit}",
                 onClick = { vm.switchProfile(prof.id); vm.push(Route.PICKER) },
             ) { Chevron() }
 
