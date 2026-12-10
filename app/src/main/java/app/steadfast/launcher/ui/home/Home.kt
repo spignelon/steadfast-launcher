@@ -11,6 +11,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.focusRequester
+import app.steadfast.launcher.ui.components.ChoiceChips
+import app.steadfast.launcher.ui.theme.SIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -148,6 +153,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     val scope = rememberCoroutineScope()
     var searchOpen by remember { mutableStateOf(false) }
     var actionsFor by remember { mutableStateOf<AppRef?>(null) }
+    var renaming by remember { mutableStateOf<AppRef?>(null) }
 
     LaunchedEffect(Unit) {
         vm.homePressed.collect {
@@ -256,6 +262,15 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
             SearchOverlay(vm, settings, installed, onClose = { searchOpen = false })
         }
 
+        val renameTarget = renaming
+        SheetHost(visible = renameTarget != null, onDismiss = { renaming = null }) {
+            if (renameTarget != null) RenameSheet(
+                original = renameTarget.label,
+                current = settings.appPrefs[renameTarget.key]?.label ?: renameTarget.label,
+                onSave = { vm.renameApp(renameTarget, it); renaming = null },
+            )
+        }
+
         val target = actionsFor
         SheetHost(visible = target != null, onDismiss = { actionsFor = null }) {
             if (target != null) {
@@ -264,6 +279,12 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                     settings.appPrefs[target.key]?.label ?: target.label,
                     color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+                SheetAction("Rename", SIcons.Edit) { renaming = target; actionsFor = null }
+                Text("Mindful pause", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 2.dp))
+                ChoiceChips(
+                    listOf(0 to "Off", 5 to "5 s", 10 to "10 s", 30 to "30 s"),
+                    settings.appPrefs[target.key]?.pauseSeconds ?: 0, { vm.setPause(target, it) }, horizontalPadding = 8.dp,
                 )
                 SheetAction(if (isDistracting) "Don't hide in focus mode" else "Hide in focus mode", SIcons.Moon) {
                     vm.setDistracting(target, !isDistracting); actionsFor = null
@@ -279,6 +300,29 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     }
 }
 
+@Composable
+private fun RenameSheet(original: String, current: String, onSave: (String) -> Unit) {
+    val p = LocalPalette.current
+    // Pre-select the current name so typing replaces it.
+    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(current, androidx.compose.ui.text.TextRange(0, current.length))) }
+    val text = field.text
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Text("Rename", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+    androidx.compose.foundation.text.BasicTextField(
+        field, { field = it.copy(text = it.text.replace("\n", "")) }, singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 20.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSave(text) }),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(p.text.copy(alpha = 0.07f))
+            .padding(horizontal = 16.dp, vertical = 14.dp).focusRequester(focus),
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillButton("Reset to $original", { onSave("") }, filled = false, modifier = Modifier.weight(1f))
+        PillButton("Save", { onSave(text) }, modifier = Modifier.weight(1f))
+    }
+}
+
 /** Clock, date, the app list and the discreet settings link. Shared by scroll and tabs layouts. */
 private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
     vm: AppViewModel,
@@ -291,8 +335,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
     val home = settings.home
     item(key = "clock") {
         ClockHeader(home, onClockClick = openClock, onDateClick = openCalendar, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(if (settings.profiles.size > 1 || settings.focusMode) 22.dp else 36.dp))
     }
+    if (settings.profiles.size > 1) item(key = "profiles") {
+        ProfileChips(settings, home.align.arrangement(), onSelect = vm::switchProfile)
+    }
+    if (settings.focusMode) item(key = "focus-note") {
+        val hidden = settings.profile.apps.count { it.key in settings.profile.distractingKeys }
+        FocusNote(hidden, home.align.arrangement(), onClick = vm::toggleFocus)
+    }
+    if (settings.profiles.size > 1 || settings.focusMode) item(key = "after-chips") { Spacer(Modifier.height(16.dp)) }
     if (homeApps.isEmpty()) {
         item(key = "empty") {
             Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
@@ -306,7 +358,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
             label = (settings.appPrefs[ref.key]?.label ?: ref.label).applyCaps(home.caps),
             home = home,
             icon = { size -> vm.icon(ref, size) },
-            onClick = { if (!vm.launch(ref)) vm.refreshApps() },
+            onClick = { if (!vm.open(ref)) vm.refreshApps() },
             onLongClick = { onLongClick(ref) },
         )
     }
@@ -316,6 +368,45 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
             Text(
                 "settings", color = p.textDim.copy(alpha = 0.7f), fontSize = 14.sp, letterSpacing = 1.sp,
                 modifier = Modifier.pressable(onClick = { vm.push(Route.SETTINGS) }).padding(vertical = 14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileChips(settings: Settings, arrangement: Arrangement.Horizontal, onSelect: (String) -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 32.dp),
+        horizontalArrangement = if (arrangement == Arrangement.Start) Arrangement.spacedBy(8.dp) else Arrangement.spacedBy(8.dp, if (arrangement == Arrangement.End) Alignment.End else Alignment.CenterHorizontally),
+    ) {
+        settings.profiles.forEach { prof ->
+            val on = prof.id == settings.activeProfile
+            Text(
+                prof.name, color = if (on) p.onAccent else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (on) p.accent else p.text.copy(alpha = 0.08f))
+                    .pressable(pressedScale = 0.95f) { onSelect(prof.id) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FocusNote(hidden: Int, arrangement: Arrangement.Horizontal, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 6.dp), horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).pressable(pressedScale = 0.96f, onClick = onClick).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SIcon(SIcons.Moon, p.accent, size = 16.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (hidden == 0) "Focus mode on. Tap to turn off" else "Focus mode on · $hidden hidden. Tap to turn off",
+                color = p.textDim, fontSize = 13.sp,
             )
         }
     }

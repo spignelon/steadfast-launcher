@@ -68,7 +68,7 @@ fun SearchOverlay(vm: AppViewModel, settings: Settings, installed: List<AppRef>,
 
     fun open(ref: AppRef) {
         keyboard?.hide()
-        if (vm.launch(ref)) onClose() else vm.refreshApps()
+        if (vm.open(ref)) onClose() else vm.refreshApps()
     }
 
     Column(

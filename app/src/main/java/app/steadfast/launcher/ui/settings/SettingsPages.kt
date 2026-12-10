@@ -85,9 +85,13 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SectionLabel("Home")
         SettingRow("Home apps", "${s.profile.apps.size} of ${s.profile.limit} apps", onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("App limit", "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Appearance", "Theme, clock, app list", onClick = { vm.push(Route.APPEARANCE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Cards & layout", "Tasks, notes, timer", onClick = { vm.push(Route.CARDS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("All notes", onClick = { vm.push(Route.NOTES_LIST) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SectionLabel("Mindfulness")
+        SettingRow("Mindful pause", "A breath before distracting apps", onClick = { vm.push(Route.PAUSE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Focus mode", if (s.focusMode) "On · ${s.profile.distractingKeys.size} hidden" else "Off · hides apps you choose", onClick = { vm.push(Route.FOCUS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SectionLabel("System")
         SettingRow(
             "Default launcher", if (default.isDefault) "Steadfast is your home app" else "Not set. Tap to choose Steadfast",
@@ -143,6 +147,13 @@ fun LimitPage(vm: AppViewModel, s: Settings) {
             Text("Using ${profile.apps.size} of ${profile.limit}", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
         }
         SectionLabel("Lock")
+        if (!canRaise) {
+            val total = 7L * 24 * 3600 * 1000
+            val fraction = (1f - remaining.toFloat() / total).coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.text.copy(alpha = 0.1f))) {
+                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.accent))
+            }
+        }
         SettingRow(
             if (canRaise) "You can raise the limit" else "Raising is locked",
             if (canRaise) "Raising once will lock it again for 7 days." else "${formatDuration(remaining)} until you can add more apps. Lowering is always allowed.",

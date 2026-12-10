@@ -12,6 +12,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -32,6 +37,11 @@ import app.steadfast.launcher.ui.settings.CardsPage
 import app.steadfast.launcher.ui.settings.HomeAppsPage
 import app.steadfast.launcher.ui.settings.LimitPage
 import app.steadfast.launcher.ui.settings.SettingsHome
+import app.steadfast.launcher.ui.settings.ProfilesPage
+import app.steadfast.launcher.ui.settings.ProfileEditPage
+import app.steadfast.launcher.ui.settings.PauseSettingsPage
+import app.steadfast.launcher.ui.settings.FocusSettingsPage
+import app.steadfast.launcher.ui.pause.MindfulPause
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SteadfastTheme
 
@@ -45,6 +55,12 @@ private fun Route?.depth(): Int = when (this) {
 fun SteadfastRoot(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val s = settings ?: return Box(Modifier.fillMaxSize()) // wallpaper shows for the few ms of first read
+
+    // Profile schedules: check when we come to the front and every 30 seconds while visible.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); delay(30_000) } }
+    }
 
     SteadfastTheme(s.theme) {
         val p = LocalPalette.current
@@ -90,8 +106,19 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.NOTES_LIST -> NotesListPage(vm)
                         Route.NOTE_EDIT -> NoteEditor(vm)
                         Route.ABOUT -> AboutPage(vm)
+                        Route.PROFILES -> ProfilesPage(vm, s)
+                        Route.PROFILE_EDIT -> ProfileEditPage(vm, s)
+                        Route.PAUSE -> PauseSettingsPage(vm, s)
+                        Route.FOCUS -> FocusSettingsPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
+                }
+                val pending = vm.pendingPause
+                AnimatedContent(targetState = pending, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) }, label = "pause") { ref ->
+                    if (ref != null) {
+                        val seconds = s.appPrefs[ref.key]?.pauseSeconds ?: 0
+                        MindfulPause(s.appPrefs[ref.key]?.label ?: ref.label, seconds, onOpen = vm::confirmPause, onCancel = vm::cancelPause)
+                    } else Box(Modifier.fillMaxSize())
                 }
             }
         }

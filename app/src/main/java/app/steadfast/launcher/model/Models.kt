@@ -15,6 +15,19 @@ data class Stamp(val wall: Long, val elapsed: Long, val boot: Int)
 @Serializable
 data class LimitLock(val changed: Stamp, val emergency: Stamp? = null)
 
+/** When a profile switches itself on. [days] is a bitmask, bit 0 = Monday ... bit 6 = Sunday. Minutes are since local midnight. */
+@Serializable
+data class ProfileSchedule(
+    val days: Int = WEEKDAYS,
+    val startMin: Int = 9 * 60,
+    val endMin: Int = 17 * 60,
+) {
+    companion object {
+        const val WEEKDAYS = 0b0011111
+        const val ALL_DAYS = 0b1111111
+    }
+}
+
 @Serializable
 data class Profile(
     val id: String,
@@ -23,6 +36,7 @@ data class Profile(
     val limit: Int = 8,
     val distractingKeys: Set<String> = emptySet(),
     val lock: LimitLock? = null,
+    val schedule: ProfileSchedule? = null,
 )
 
 @Serializable
@@ -71,6 +85,8 @@ data class Settings(
     val profiles: List<Profile> = listOf(Profile(id = "personal", name = "Personal")),
     val activeProfile: String = "personal",
     val focusMode: Boolean = false,
+    /** The profile the schedule last chose (null = no scheduled window was active). Lets manual switches stick until the schedule changes its mind. */
+    val scheduleApplied: String? = null,
     val appPrefs: Map<String, AppPrefs> = emptyMap(),
     val theme: ThemeSettings = ThemeSettings(),
     val home: HomeSettings = HomeSettings(),

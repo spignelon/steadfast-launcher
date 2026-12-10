@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.LimitLockPolicy
+import app.steadfast.launcher.data.ProfileSchedules
+import app.steadfast.launcher.model.AppPrefs
 import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.CardType
 import app.steadfast.launcher.model.LayoutMode
@@ -30,7 +32,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS }
+
+private const val MAX_PROFILES = 6
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val container = application as SteadfastApp
@@ -53,6 +57,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun popToHome() = stack.clear()
 
     fun onHomePressed() {
+        pendingPause = null
         if (stack.firstOrNull() != Route.ONBOARDING) popToHome()
         _homePressed.tryEmit(Unit)
     }
@@ -66,6 +71,73 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun launch(ref: AppRef): Boolean = repo.launch(ref)
+
+    // ---- mindful pause ----
+
+    /** The app waiting behind the pause screen, if any. */
+    var pendingPause by mutableStateOf<AppRef?>(null)
+        private set
+
+    /** Launches [ref], or shows the pause screen first when that app has a pause configured. Returns true if the tap was handled. */
+    fun open(ref: AppRef): Boolean {
+        val seconds = settings.value?.appPrefs?.get(ref.key)?.pauseSeconds ?: 0
+        if (seconds > 0) { pendingPause = ref; return true }
+        return launch(ref)
+    }
+
+    fun confirmPause() {
+        val ref = pendingPause ?: return
+        pendingPause = null
+        if (!launch(ref)) refreshApps()
+    }
+
+    fun cancelPause() { pendingPause = null }
+
+    private fun updatePrefs(ref: AppRef, f: (AppPrefs) -> AppPrefs) = update { s ->
+        val next = f(s.appPrefs[ref.key] ?: AppPrefs())
+        // Drop empty entries so the settings file doesn't fill up with defaults.
+        s.copy(appPrefs = if (next == AppPrefs()) s.appPrefs - ref.key else s.appPrefs + (ref.key to next))
+    }
+
+    fun setPause(ref: AppRef, seconds: Int) = updatePrefs(ref) { it.copy(pauseSeconds = seconds) }
+    fun renameApp(ref: AppRef, label: String) = updatePrefs(ref) { it.copy(label = label.trim().ifEmpty { null }) }
+
+    // ---- profiles ----
+
+    var editingProfileId by mutableStateOf<String?>(null)
+
+    fun switchProfile(id: String) = update { s -> if (s.profiles.any { it.id == id }) s.copy(activeProfile = id) else s }
+
+    fun addProfile(name: String): String? {
+        val n = name.trim()
+        val s = settings.value ?: return null
+        if (n.isEmpty() || s.profiles.size >= MAX_PROFILES) return null
+        val id = UUID.randomUUID().toString()
+        val stamp = now()
+        update { it.copy(profiles = it.profiles + Profile(id = id, name = n, lock = LimitLock(changed = stamp))) }
+        return id
+    }
+
+    fun editProfile(id: String, f: (Profile) -> Profile) = update { s ->
+        s.copy(profiles = s.profiles.map { if (it.id == id) f(it) else it })
+    }
+
+    fun deleteProfile(id: String) = update { s ->
+        if (s.profiles.size <= 1) s else {
+            val left = s.profiles.filterNot { it.id == id }
+            s.copy(
+                profiles = left,
+                activeProfile = if (s.activeProfile == id) (left.firstOrNull { it.schedule == null } ?: left.first()).id else s.activeProfile,
+                scheduleApplied = if (s.scheduleApplied == id) null else s.scheduleApplied,
+            )
+        }
+    }
+
+    /** Applies profile schedules. Cheap, so it runs on resume and once a minute. */
+    fun tickSchedule() {
+        val t = java.time.LocalDateTime.now()
+        update { ProfileSchedules.apply(it, t.dayOfWeek.value - 1, t.hour * 60 + t.minute) }
+    }
     fun openAppInfo(ref: AppRef) = repo.openAppInfo(ref)
     fun icon(ref: AppRef, sizePx: Int) = repo.icon(ref, sizePx)
     fun refreshApps() = repo.scheduleRefresh(immediate = true)
