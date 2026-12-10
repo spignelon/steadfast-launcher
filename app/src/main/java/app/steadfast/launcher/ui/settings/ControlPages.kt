@@ -64,7 +64,7 @@ private fun TextBox(value: String, onChange: (String) -> Unit, placeholder: Stri
     val p = LocalPalette.current
     BasicTextField(
         value, { onChange(it.replace("\n", "")) }, singleLine = true,
-        textStyle = TextStyle(color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent),
+        textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = modifier.clip(RoundedCornerShape(16.dp)).background(p.text.copy(alpha = 0.07f)).padding(horizontal = 16.dp, vertical = 14.dp),
         decorationBox = { inner ->

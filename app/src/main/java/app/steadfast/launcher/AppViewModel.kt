@@ -1,5 +1,15 @@
 package app.steadfast.launcher
 
+import androidx.compose.ui.graphics.ImageBitmap
+import app.steadfast.launcher.data.IconPacks
+import app.steadfast.launcher.data.IconPackInfo
+import app.steadfast.launcher.gestures.SystemActions
+import app.steadfast.launcher.model.GestureType
+import app.steadfast.launcher.model.GestureAction
+import app.steadfast.launcher.ui.theme.Fonts
+import app.steadfast.launcher.ui.theme.BackgroundImages
+import app.steadfast.launcher.model.Background
+import app.steadfast.launcher.model.AppFont
 import android.app.Application
 import android.content.Intent
 import android.os.SystemClock
@@ -36,9 +46,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES }
 
-enum class ChooserTarget { CLOCK, CALENDAR }
+enum class ChooserTarget { CLOCK, CALENDAR, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
 private const val MAX_PROFILES = 6
 
@@ -107,6 +117,48 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPause(ref: AppRef, seconds: Int) = updatePrefs(ref) { it.copy(pauseSeconds = seconds) }
     fun renameApp(ref: AppRef, label: String) = updatePrefs(ref) { it.copy(label = label.trim().ifEmpty { null }) }
+
+    // ---- picture background and custom font ----
+
+    var assetMessage by mutableStateOf<String?>(null)
+
+    fun importBackground(uri: android.net.Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BackgroundImages.save(app, uri) }
+            if (ok) {
+                assetMessage = null
+                update { it.copy(theme = it.theme.copy(background = Background.IMAGE, hasImage = true, assetRev = it.theme.assetRev + 1)) }
+            } else assetMessage = "That picture couldn't be used. Try a different one."
+        }
+    }
+
+    fun clearBackgroundImage() {
+        BackgroundImages.delete(getApplication())
+        update { it.copy(theme = it.theme.copy(hasImage = false, background = if (it.theme.background == Background.IMAGE) Background.GRADIENT else it.theme.background, assetRev = it.theme.assetRev + 1)) }
+    }
+
+    fun importFont(uri: android.net.Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val target = Fonts.customFile(app)
+                val tmp = java.io.File(app.cacheDir, "font-import.tmp")
+                try {
+                    app.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { out -> input.copyTo(out, 8 * 1024) } }
+                    if (!Fonts.isUsable(tmp)) return@withContext null
+                    tmp.copyTo(target, overwrite = true)
+                    app.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }?.substringBeforeLast('.') ?: "Custom font"
+                } catch (_: Exception) { null } finally { tmp.delete() }
+            }
+            if (name != null) {
+                assetMessage = null
+                update { it.copy(theme = it.theme.copy(font = AppFont.CUSTOM, customFontName = name, assetRev = it.theme.assetRev + 1)) }
+            } else assetMessage = "That file isn't a font Android can read. Use a .ttf or .otf file."
+        }
+    }
 
     // ---- weather ----
 
@@ -191,8 +243,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun chooseApp(target: ChooserTarget) { chooserTarget = target; push(Route.CHOOSE_APP) }
 
-    fun setChosenApp(target: ChooserTarget, ref: AppRef?) = update {
-        if (target == ChooserTarget.CLOCK) it.copy(clockApp = ref) else it.copy(calendarApp = ref)
+    fun setChosenApp(target: ChooserTarget, ref: AppRef?) = update { s ->
+        fun g(a: GestureAction) = if (ref != null) GestureAction(GestureType.APP, ref) else a
+        val gs = s.gestures
+        when (target) {
+            ChooserTarget.CLOCK -> s.copy(clockApp = ref)
+            ChooserTarget.CALENDAR -> s.copy(calendarApp = ref)
+            ChooserTarget.SWIPE_UP -> s.copy(gestures = gs.copy(swipeUp = g(gs.swipeUp)))
+            ChooserTarget.SWIPE_DOWN -> s.copy(gestures = gs.copy(swipeDown = g(gs.swipeDown)))
+            ChooserTarget.SWIPE_LEFT -> s.copy(gestures = gs.copy(swipeLeft = g(gs.swipeLeft)))
+            ChooserTarget.SWIPE_RIGHT -> s.copy(gestures = gs.copy(swipeRight = g(gs.swipeRight)))
+            ChooserTarget.DOUBLE_TAP -> s.copy(gestures = gs.copy(doubleTap = g(gs.doubleTap)))
+        }
+    }
+
+    fun setGesture(target: ChooserTarget, action: GestureAction) = update { s ->
+        val gs = s.gestures
+        s.copy(
+            gestures = when (target) {
+                ChooserTarget.SWIPE_UP -> gs.copy(swipeUp = action)
+                ChooserTarget.SWIPE_DOWN -> gs.copy(swipeDown = action)
+                ChooserTarget.SWIPE_LEFT -> gs.copy(swipeLeft = action)
+                ChooserTarget.SWIPE_RIGHT -> gs.copy(swipeRight = action)
+                ChooserTarget.DOUBLE_TAP -> gs.copy(doubleTap = action)
+                else -> gs
+            },
+        )
+    }
+
+    /** Runs the parts of a gesture that don't need screen state. Returns false for ones the caller must handle (search). */
+    fun runSystemGesture(action: GestureAction): Boolean {
+        val app = getApplication<Application>()
+        when (action.type) {
+            GestureType.NOTIFICATIONS -> if (!SystemActions.expandNotifications(app)) toast("Couldn't open notifications on this device")
+            GestureType.LOCK -> if (!SystemActions.lock(app)) toast("Allow locking in Settings > Gestures first")
+            GestureType.SETTINGS -> push(Route.SETTINGS)
+            GestureType.APP -> action.app?.let { open(it) }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun toast(text: String) {
+        android.widget.Toast.makeText(getApplication(), text, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     // ---- profiles ----
@@ -232,7 +325,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         update { ProfileSchedules.apply(it, t.dayOfWeek.value - 1, t.hour * 60 + t.minute) }
     }
     fun openAppInfo(ref: AppRef) = repo.openAppInfo(ref)
-    fun icon(ref: AppRef, sizePx: Int) = repo.icon(ref, sizePx)
+    fun icon(ref: AppRef, sizePx: Int): ImageBitmap? {
+        repo.setIconPack(settings.value?.home?.iconPack) // no-op unless the choice changed (or this is the first icon after launch)
+        return repo.icon(ref, sizePx)
+    }
+
+    // ---- icon packs ----
+
+    val iconPacks = mutableStateListOf<IconPackInfo>()
+
+    fun refreshIconPacks() {
+        viewModelScope.launch {
+            val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { IconPacks.installed(getApplication()) }
+            iconPacks.clear(); iconPacks.addAll(found)
+        }
+    }
+
+    /** Loads the pack first, then saves the choice, so the first icons drawn already use it. */
+    fun chooseIconPack(pkg: String?) {
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.setIconPack(pkg) }
+            update { it.copy(home = it.home.copy(iconPack = pkg, showIcons = it.home.showIcons || pkg != null)) }
+        }
+    }
     fun refreshApps() = repo.scheduleRefresh(immediate = true)
 
     fun now(): Stamp {

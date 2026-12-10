@@ -43,9 +43,11 @@ import app.steadfast.launcher.ui.settings.PauseSettingsPage
 import app.steadfast.launcher.ui.settings.FocusSettingsPage
 import app.steadfast.launcher.ui.settings.WeatherPage
 import app.steadfast.launcher.ui.settings.AppChooserPage
+import app.steadfast.launcher.ui.settings.GesturesPage
 import app.steadfast.launcher.ui.pause.MindfulPause
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SteadfastTheme
+import app.steadfast.launcher.ui.theme.SteadfastBackground
 
 private fun Route?.depth(): Int = when (this) {
     null -> 0
@@ -66,25 +68,18 @@ fun SteadfastRoot(vm: AppViewModel) {
 
     SteadfastTheme(s.theme) {
         val p = LocalPalette.current
-        val bgStyle = if (p.glass) Background.WALLPAPER else s.theme.background
+        val bgStyle = if (p.glass && s.theme.background != Background.IMAGE) Background.WALLPAPER else s.theme.background
         val view = LocalView.current
         SideEffect {
             val window = (view.context as Activity).window
             val controller = WindowCompat.getInsetsController(window, view)
-            val lightIcons = p.dark || bgStyle == Background.WALLPAPER
+            val lightIcons = p.dark || bgStyle == Background.WALLPAPER || bgStyle == Background.IMAGE
             controller.isAppearanceLightStatusBars = !lightIcons
             controller.isAppearanceLightNavigationBars = !lightIcons
         }
 
-        Box(
-            Modifier.fillMaxSize().then(
-                when (bgStyle) {
-                    Background.SOLID -> Modifier.background(p.bg)
-                    Background.GRADIENT -> Modifier.background(Brush.verticalGradient(listOf(p.bg, p.bgEnd)))
-                    Background.WALLPAPER -> Modifier.background(Color.Black.copy(alpha = s.theme.wallpaperDim))
-                },
-            ),
-        ) {
+        Box(Modifier.fillMaxSize()) {
+            SteadfastBackground(s.theme, p, bgStyle)
             if (!s.onboarded) {
                 Onboarding(vm)
             } else {
@@ -114,6 +109,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.FOCUS -> FocusSettingsPage(vm, s)
                         Route.WEATHER -> WeatherPage(vm, s)
                         Route.CHOOSE_APP -> AppChooserPage(vm, s)
+                        Route.GESTURES -> GesturesPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
                 }

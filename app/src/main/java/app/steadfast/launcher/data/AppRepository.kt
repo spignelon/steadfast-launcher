@@ -100,11 +100,24 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         runCatching { launcherApps.startAppDetailsActivity(ComponentName(ref.pkg, ref.cls), user, null, null) }
     }
 
+    @Volatile private var pack: IconPack? = null
+    private var requestedPack: String? = null
+
+    /** Applies an icon pack (or none). Cheap to call repeatedly with the same package, even if that pack failed to load. */
+    @Synchronized
+    fun setIconPack(pkg: String?) {
+        if (pkg == requestedPack) return
+        requestedPack = pkg
+        pack = pkg?.let { IconPacks.load(context, it) }
+        icons.evictAll()
+    }
+
     /** Synchronous, cached icon load. Call from a background dispatcher. */
     fun icon(ref: AppRef, sizePx: Int): ImageBitmap? {
         icons.get(ref.key)?.let { return it }
         val info = infos[ref.key] ?: return null
-        val bmp = runCatching { info.getIcon(0).toBitmap(sizePx, sizePx).asImageBitmap() }.getOrNull() ?: return null
+        val themed = pack?.drawableFor(info.componentName)
+        val bmp = runCatching { (themed ?: info.getIcon(0)).toBitmap(sizePx, sizePx).asImageBitmap() }.getOrNull() ?: return null
         icons.put(ref.key, bmp)
         return bmp
     }

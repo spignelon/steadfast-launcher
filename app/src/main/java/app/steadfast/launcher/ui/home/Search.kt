@@ -89,7 +89,7 @@ fun SearchOverlay(vm: AppViewModel, settings: Settings, installed: List<AppRef>,
                 if (query.isEmpty()) Text("Search apps", color = p.textDim, fontSize = 18.sp)
                 BasicTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
-                    textStyle = TextStyle(color = p.text, fontSize = 18.sp),
+                    textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 18.sp),
                     cursorBrush = SolidColor(p.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let { open(it.first) } }),

@@ -74,7 +74,7 @@ fun AppPicker(
                 SIcon(SIcons.Search, tint = p.textDim, size = 20.dp)
                 Box(Modifier.weight(1f).padding(start = 10.dp)) {
                     if (query.isEmpty()) Text("Filter apps", color = p.textDim, fontSize = 16.sp)
-                    BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth())
+                    BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth())
                 }
             }
             Text(

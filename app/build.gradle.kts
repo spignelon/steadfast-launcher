@@ -22,8 +22,8 @@ android {
         applicationId = "app.steadfast.launcher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -93,6 +93,7 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation("net.sf.kxml:kxml2:2.3.0") // a real XML pull parser for JVM unit tests
     testImplementation(libs.coroutines.test)
 
     androidTestImplementation(platform(libs.compose.bom))

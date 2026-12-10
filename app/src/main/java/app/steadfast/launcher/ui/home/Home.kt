@@ -1,5 +1,13 @@
 package app.steadfast.launcher.ui.home
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import app.steadfast.launcher.model.GestureType
+import app.steadfast.launcher.model.GestureAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.steadfast.launcher.model.WeatherSnapshot
@@ -134,6 +142,19 @@ private fun Modifier.edgeFade(clear: Dp, top: Dp, bottom: Dp, enabled: Boolean):
             )
         }
 
+/** Adds up the vertical drag that the scrolling lists did not use (what's left once they hit an edge). */
+private class OverscrollTracker {
+    var y = 0f
+        private set
+    fun reset() { y = 0f }
+    val connection = object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (source == NestedScrollSource.UserInput) y += available.y
+            return Offset.Zero
+        }
+    }
+}
+
 @Composable
 fun HomeScreen(vm: AppViewModel, settings: Settings) {
     val p = LocalPalette.current
@@ -170,7 +191,13 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
         }
     }
 
+    val overscroll = remember { OverscrollTracker() }
     fun start(intent: Intent) = vm.launchHomeIntent(intent)
+    fun runGesture(action: GestureAction) {
+        if (action.type == GestureType.NONE) return
+        if (settings.home.haptics) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        if (action.type == GestureType.SEARCH) searchOpen = true else vm.runSystemGesture(action)
+    }
     fun openCalendar() {
         val app = settings.calendarApp
         if (app != null && vm.launch(app)) return
@@ -196,11 +223,51 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
-                detectTapGestures(onLongPress = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    vm.push(Route.SETTINGS)
-                })
+            .pointerInput(settings.gestures.doubleTap) {
+                detectTapGestures(
+                    onLongPress = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vm.push(Route.SETTINGS)
+                    },
+                    onDoubleTap = if (settings.gestures.doubleTap.type != GestureType.NONE) { _ -> runGesture(settings.gestures.doubleTap) } else null,
+                )
+            }
+            .nestedScroll(overscroll.connection)
+            .pointerInput(settings.gestures, tabs) {
+                val threshold = 72.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    overscroll.reset()
+                    var last = down.position
+                    var multi = false
+                    val sideways = !tabs && (settings.gestures.swipeLeft.type != GestureType.NONE || settings.gestures.swipeRight.type != GestureType.NONE)
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.size > 1) multi = true
+                        event.changes.firstOrNull { it.id == down.id }?.let { last = it.position }
+                        // Once it is clearly a sideways swipe, keep the rows underneath from also seeing it as a tap.
+                        val ddx = last.x - down.position.x
+                        val ddy = last.y - down.position.y
+                        if (sideways && !multi && kotlin.math.abs(ddx) > viewConfiguration.touchSlop * 3 && kotlin.math.abs(ddx) > kotlin.math.abs(ddy) * 1.6f) {
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                    val blocked = multi || searchOpen || actionsFor != null || renaming != null || vm.stack.isNotEmpty() || vm.pendingPause != null
+                    if (blocked) return@awaitEachGesture
+                    val dx = last.x - down.position.x
+                    val dy = last.y - down.position.y
+                    val g = settings.gestures
+                    when {
+                        // Vertical: only the drag the list could not use counts, so ordinary scrolling never fires a gesture.
+                        kotlin.math.abs(dy) > threshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.6f -> {
+                            if (tabs && pagerState.currentPage != 0) return@awaitEachGesture
+                            val left = overscroll.y
+                            if (left > threshold * 0.6f) runGesture(g.swipeDown) else if (left < -threshold * 0.6f) runGesture(g.swipeUp)
+                        }
+                        !tabs && kotlin.math.abs(dx) > threshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f ->
+                            runGesture(if (dx > 0) g.swipeRight else g.swipeLeft)
+                    }
+                }
             },
     ) {
         if (!tabs) {
@@ -317,7 +384,7 @@ private fun RenameSheet(original: String, current: String, onSave: (String) -> U
     Text("Rename", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
     androidx.compose.foundation.text.BasicTextField(
         field, { field = it.copy(text = it.text.replace("\n", "")) }, singleLine = true,
-        textStyle = androidx.compose.ui.text.TextStyle(color = p.text, fontSize = 20.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 20.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSave(text) }),
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(p.text.copy(alpha = 0.07f))
@@ -463,7 +530,7 @@ private fun AppRow(
         if (home.showIcons) {
             val density = LocalDensity.current
             val px = with(density) { (home.listSizeSp * 1.1f).dp.roundToPx() }
-            val bmp by produceState<ImageBitmap?>(null, ref.key, px) { value = withContext(Dispatchers.Default) { icon(px) } }
+            val bmp by produceState<ImageBitmap?>(null, ref.key, px, home.iconPack) { value = withContext(Dispatchers.Default) { icon(px) } }
             bmp?.let { Image(it, null, Modifier.size((home.listSizeSp * 1.1f).dp)) } ?: Spacer(Modifier.size((home.listSizeSp * 1.1f).dp))
             Spacer(Modifier.width(14.dp))
         }

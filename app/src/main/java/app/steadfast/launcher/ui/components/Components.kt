@@ -214,7 +214,7 @@ fun PageScaffold(title: String, onBack: () -> Unit, scroll: Boolean = true, acti
     Column(
         Modifier
             .fillMaxSize()
-            .background(if (p.glass) Color(0xE6101015) else p.bg)
+            .background(if (p.glass) Color(0xFF101015) else p.bg)
             .statusBarsPadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

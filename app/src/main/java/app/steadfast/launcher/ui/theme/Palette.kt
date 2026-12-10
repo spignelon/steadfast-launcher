@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +87,10 @@ fun resolvePalette(theme: ThemeSettings): Palette {
         Palette(s.surface, s.surfaceContainerLowest, s.surfaceContainerHigh, s.onSurface, s.onSurfaceVariant, s.primary, s.onPrimary, systemDark)
     } else Palettes.of(theme.preset)
     theme.accentOverride?.let { p = p.withAccent(Color(it.toInt())) }
+    // A light theme over a photo or wallpaper would put dark text on a dimmed picture, so read as light-on-dark there.
+    if (!p.dark && (theme.background == app.steadfast.launcher.model.Background.WALLPAPER || theme.background == app.steadfast.launcher.model.Background.IMAGE)) {
+        p = Palette(Color.Transparent, Color.Transparent, Color(0x24FFFFFF), Color.White, Color(0xB3FFFFFF), p.accent, p.onAccent, dark = true, glass = true)
+    }
     return p
 }
 
@@ -99,7 +104,10 @@ fun SteadfastTheme(theme: ThemeSettings, content: @Composable () -> Unit) {
         lightColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, onBackground = p.text,
             surface = p.surface, onSurface = p.text, onSurfaceVariant = p.textDim, outline = p.line, secondary = p.accent)
     }
-    CompositionLocalProvider(LocalPalette provides p) {
-        MaterialTheme(colorScheme = scheme, content = content)
+    val context = LocalContext.current
+    val family = remember(theme.font, theme.assetRev) { Fonts.family(theme.font, context) }
+    val typography = remember(family) { Fonts.typography(family) }
+    CompositionLocalProvider(LocalPalette provides p, LocalAppFont provides family) {
+        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
 }

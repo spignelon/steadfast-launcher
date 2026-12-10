@@ -47,8 +47,9 @@ data class AppPrefs(
 )
 
 @Serializable enum class ThemePreset { MIDNIGHT, NORD, DRACULA, GRUVBOX, CATPPUCCIN, ROSEPINE, PAPER, SAND, GLASS, MATERIAL_YOU }
-@Serializable enum class Background { SOLID, GRADIENT, WALLPAPER }
-@Serializable enum class ClockStyle { THIN, BOLD_STACK, MONO }
+@Serializable enum class Background { SOLID, GRADIENT, ANIMATED, WALLPAPER, IMAGE }
+@Serializable enum class AppFont { SYSTEM, INTER, SPACE_GROTESK, JETBRAINS_MONO, FRAUNCES, CAVEAT, CUSTOM }
+@Serializable enum class ClockStyle { THIN, BOLD_STACK, MONO, ANALOG, WORDS }
 @Serializable enum class HAlign { START, CENTER, END }
 @Serializable enum class TextCaps { NORMAL, LOWER, UPPER }
 
@@ -59,6 +60,14 @@ data class ThemeSettings(
     /** Optional ARGB accent override. */
     val accentOverride: Long? = null,
     val wallpaperDim: Float = 0.35f,
+    val font: AppFont = AppFont.SYSTEM,
+    /** Display name of the imported font file, if any. */
+    val customFontName: String = "",
+    /** True once the user has chosen a picture (kept in app storage). */
+    val hasImage: Boolean = false,
+    val imageBlur: Float = 0f,
+    /** Bumped each time the picture or font file changes so caches reload. */
+    val assetRev: Int = 0,
 )
 
 @Serializable
@@ -76,6 +85,23 @@ data class HomeSettings(
     val focusFade: Boolean = true,
     val haptics: Boolean = true,
     val showDate: Boolean = true,
+    /** Package of the chosen ADW/Nova-style icon pack, or null for the apps' own icons. */
+    val iconPack: String? = null,
+)
+
+@Serializable enum class GestureType { NONE, SEARCH, NOTIFICATIONS, LOCK, SETTINGS, APP }
+
+@Serializable
+data class GestureAction(val type: GestureType = GestureType.NONE, val app: AppRef? = null)
+
+/** What each gesture does. Everything defaults to off except the long-press for settings, which is built in. */
+@Serializable
+data class GestureSettings(
+    val swipeUp: GestureAction = GestureAction(),
+    val swipeDown: GestureAction = GestureAction(),
+    val swipeLeft: GestureAction = GestureAction(),
+    val swipeRight: GestureAction = GestureAction(),
+    val doubleTap: GestureAction = GestureAction(),
 )
 
 @Serializable
@@ -91,6 +117,7 @@ data class Settings(
     val theme: ThemeSettings = ThemeSettings(),
     val home: HomeSettings = HomeSettings(),
     val weather: WeatherSettings = WeatherSettings(),
+    val gestures: GestureSettings = GestureSettings(),
     val clockApp: AppRef? = null,
     val calendarApp: AppRef? = null,
     val layout: LayoutMode = LayoutMode.SCROLL,

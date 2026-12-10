@@ -1,5 +1,7 @@
 package app.steadfast.launcher.ui.settings
 
+import app.steadfast.launcher.ui.theme.Fonts
+import app.steadfast.launcher.model.AppFont
 import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,6 +88,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SettingRow("Home apps", "${s.profile.apps.size} of ${s.profile.limit} apps", onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("App limit", "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Gestures", "Swipes, double tap, lock screen", onClick = { vm.push(Route.GESTURES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Weather", if (s.weather.enabled && s.weather.hasPlace) "On · ${s.weather.place}" else "Temperature and air quality", onClick = { vm.push(Route.WEATHER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Clock app", s.clockApp?.label ?: "System default", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.CLOCK) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Calendar app", s.calendarApp?.label ?: "System default", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.CALENDAR) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
@@ -186,6 +189,13 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
     fun home(f: (app.steadfast.launcher.model.HomeSettings) -> app.steadfast.launcher.model.HomeSettings) = vm.update { it.copy(home = f(it.home)) }
     fun theme(f: (app.steadfast.launcher.model.ThemeSettings) -> app.steadfast.launcher.model.ThemeSettings) = vm.update { it.copy(theme = f(it.theme)) }
 
+    val ctx = LocalContext.current
+    val pickPicture = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.importBackground(uri)
+    }
+    val pickFont = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importFont(uri)
+    }
     PageScaffold("Appearance", onBack = { vm.pop() }) {
         SectionLabel("Theme")
         FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -210,11 +220,47 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
         }
         SectionLabel("Background")
         ChoiceChips(
-            listOf(Background.SOLID to "Solid", Background.GRADIENT to "Gradient", Background.WALLPAPER to "Wallpaper"),
-            t.background, { b -> theme { it.copy(background = b) } },
+            listOf(
+                Background.SOLID to "Solid", Background.GRADIENT to "Gradient", Background.ANIMATED to "Drifting",
+                Background.WALLPAPER to "Wallpaper", Background.IMAGE to "Picture",
+            ),
+            t.background, { b ->
+                if (b == Background.IMAGE && !t.hasImage) pickPicture.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                else theme { it.copy(background = b) }
+            },
         )
-        if (t.background == Background.WALLPAPER || t.preset == ThemePreset.GLASS) {
-            SliderRow("Wallpaper dim", t.wallpaperDim, 0f..0.8f, "${(t.wallpaperDim * 100).roundToInt()}%") { v -> theme { it.copy(wallpaperDim = v) } }
+        if (t.background == Background.IMAGE) {
+            Row(Modifier.padding(horizontal = 24.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton(if (t.hasImage) "Change picture" else "Choose picture", { pickPicture.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, filled = false)
+                if (t.hasImage) PillButton("Remove", vm::clearBackgroundImage, filled = false)
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 31 && t.hasImage) {
+                SliderRow("Blur", t.imageBlur, 0f..1f, "${(t.imageBlur * 100).roundToInt()}%") { v -> theme { it.copy(imageBlur = v) } }
+            }
+        }
+        if (t.background == Background.WALLPAPER || t.background == Background.IMAGE || t.preset == ThemePreset.GLASS) {
+            SliderRow("Dim", t.wallpaperDim, 0f..0.8f, "${(t.wallpaperDim * 100).roundToInt()}%") { v -> theme { it.copy(wallpaperDim = v) } }
+        }
+        vm.assetMessage?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF6B6B), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) }
+
+        SectionLabel("Font")
+        FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppFont.entries.filter { it != AppFont.CUSTOM || t.customFontName.isNotEmpty() }.forEach { f ->
+                val on = t.font == f
+                val family = remember(f, t.assetRev) { Fonts.family(f, ctx) }
+                Box(
+                    Modifier.clip(RoundedCornerShape(16.dp)).pressable(pressedScale = 0.95f) { theme { it.copy(font = f) } }
+                        .border(if (on) 2.dp else 1.dp, if (on) p.accent else p.line, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        if (f == AppFont.CUSTOM) t.customFontName else Fonts.names[f] ?: "", color = p.text, fontSize = 17.sp,
+                        fontFamily = family, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+            PillButton("Import a font file", { pickFont.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream")) }, filled = false)
         }
         SectionLabel("Accent colour")
         val accents = listOf<Long?>(null, 0xFFFFB454, 0xFFFF6B6B, 0xFFE879F9, 0xFFA78BFA, 0xFF60A5FA, 0xFF34D399, 0xFFA3E635)
@@ -233,7 +279,10 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
 
         SectionLabel("Clock")
         ChoiceChips(
-            listOf(ClockStyle.THIN to "Thin", ClockStyle.BOLD_STACK to "Bold stack", ClockStyle.MONO to "Mono"),
+            listOf(
+                ClockStyle.THIN to "Thin", ClockStyle.BOLD_STACK to "Bold stack", ClockStyle.MONO to "Mono",
+                ClockStyle.ANALOG to "Analog", ClockStyle.WORDS to "Words",
+            ),
             h.clockStyle, { v -> home { it.copy(clockStyle = v) } },
         )
         ChoiceChips(listOf<Pair<Boolean?, String>>(null to "System", false to "12 hour", true to "24 hour"), h.use24h, { v -> home { it.copy(use24h = v) } })
@@ -250,6 +299,20 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
         )
         ChoiceChips(listOf(TextCaps.NORMAL to "Aa", TextCaps.LOWER to "aa", TextCaps.UPPER to "AA"), h.caps, { v -> home { it.copy(caps = v) } })
         ToggleRow("Show app icons", checked = h.showIcons) { v -> home { it.copy(showIcons = v) } }
+        SectionLabel("Icon pack")
+        androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshIconPacks() }
+        if (vm.iconPacks.isEmpty()) {
+            Text(
+                "No icon packs found. Install one that works with ADW or Nova launchers and it will show up here.",
+                color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+            )
+        } else {
+            ChoiceChips(
+                listOf<Pair<String?, String>>(null to "App icons") + vm.iconPacks.map { it.pkg to it.label },
+                h.iconPack, { v -> vm.chooseIconPack(v) },
+            )
+            if (!h.showIcons) Text("Turn on “Show app icons” to see it.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
+        }
         ToggleRow("Fade list edges", "Rows dissolve softly at the top and bottom", h.focusFade) { v -> home { it.copy(focusFade = v) } }
         ToggleRow("Haptic feedback", checked = h.haptics) { v -> home { it.copy(haptics = v) } }
     }
@@ -268,6 +331,20 @@ fun AboutPage(vm: AppViewModel) {
             Text("A minimalist, distraction-free launcher. No ads, no trackers, no accounts.", color = p.text, fontSize = 16.sp, lineHeight = 23.sp)
             Spacer(Modifier.height(18.dp))
             Text("Licensed under the PolyForm Shield License 1.0.0.", color = p.textDim, fontSize = 14.sp)
+            Spacer(Modifier.height(22.dp))
+            Text("PRIVACY", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Your apps, tasks and notes stay on this device. The only network use is the optional weather line, which sends the place you chose (or your approximate location) to Open-Meteo.",
+                color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
+            )
+            Spacer(Modifier.height(22.dp))
+            Text("CREDITS", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Weather and air quality data by Open-Meteo.com, licensed CC BY 4.0.\n\nFonts, each under the SIL Open Font License 1.1: Inter, Space Grotesk, JetBrains Mono, Fraunces and Caveat. Their licence texts ship inside the app.",
+                color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
+            )
         }
     }
 }

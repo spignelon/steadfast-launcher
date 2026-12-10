@@ -107,7 +107,7 @@ fun TodoCard(vm: AppViewModel, expanded: Boolean, collapsible: Boolean, onToggle
                 Box(Modifier.weight(1f)) {
                     if (draft.isEmpty()) Text("Add a task", color = p.textDim, fontSize = 16.sp)
                     BasicTextField(
-                        draft, { draft = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 16.sp),
+                        draft, { draft = it }, singleLine = true, textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 16.sp),
                         cursorBrush = SolidColor(p.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.addTask(draft, draftDue); draft = ""; draftDue = null }),
@@ -247,7 +247,7 @@ private fun TaskRow(
                 var focused by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 BasicTextField(
-                    text, { text = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
+                    text, { text = it }, singleLine = true, textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onEndEdit(text) }),
                     modifier = Modifier.weight(1f).focusRequester(focus).onFocusChanged {

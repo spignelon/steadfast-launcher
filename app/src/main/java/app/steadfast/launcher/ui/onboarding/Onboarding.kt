@@ -57,7 +57,7 @@ fun Onboarding(vm: AppViewModel) {
     BackHandler(enabled = step > 0) { step-- }
 
     Column(
-        Modifier.fillMaxSize().background(if (p.glass) Color(0xE6101015) else p.bg).statusBarsPadding().navigationBarsPadding(),
+        Modifier.fillMaxSize().background(if (p.glass) Color(0xFF101015) else p.bg).statusBarsPadding().navigationBarsPadding(),
     ) {
         // progress dots
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.Center) {

@@ -1,5 +1,11 @@
 package app.steadfast.launcher.ui.home
 
+import app.steadfast.launcher.data.WordClock
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.size
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -70,6 +76,35 @@ fun rememberNow(seconds: Boolean): State<ZonedDateTime> {
     return state
 }
 
+/** A minimal analog face: twelve ticks, two hands, an optional second hand in the accent colour. */
+@Composable
+private fun AnalogClock(hour: Int, minute: Int, second: Int, showSeconds: Boolean) {
+    val p = LocalPalette.current
+    val description = WordClock.text(hour, minute)
+    androidx.compose.foundation.Canvas(
+        Modifier.size(210.dp).padding(vertical = 4.dp)
+            .semantics { contentDescription = "Clock: $description" },
+    ) {
+        val r = size.minDimension / 2f
+        val c = center
+        fun dir(deg: Double) = Offset(kotlin.math.cos(Math.toRadians(deg - 90)).toFloat(), kotlin.math.sin(Math.toRadians(deg - 90)).toFloat())
+        for (i in 0 until 12) {
+            val d = dir(i * 30.0)
+            val major = i % 3 == 0
+            drawLine(
+                if (major) p.text else p.textDim, c + d * (r * if (major) 0.84f else 0.9f), c + d * r,
+                strokeWidth = (if (major) 3.dp else 1.5.dp).toPx(), cap = StrokeCap.Round,
+            )
+        }
+        val hourDeg = ((hour % 12) + minute / 60.0) * 30
+        val minDeg = (minute + second / 60.0) * 6
+        drawLine(p.text, c, c + dir(hourDeg) * (r * 0.5f), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(p.text, c, c + dir(minDeg) * (r * 0.74f), strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
+        if (showSeconds) drawLine(p.accent, c, c + dir(second * 6.0) * (r * 0.8f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(p.accent, radius = 5.dp.toPx(), center = c)
+    }
+}
+
 private fun HAlign.horizontal(): Alignment.Horizontal = when (this) {
     HAlign.START -> Alignment.Start
     HAlign.CENTER -> Alignment.CenterHorizontally
@@ -122,6 +157,16 @@ fun ClockHeader(
                         listOfNotNull(if (home.showSeconds) ss else null, ampm.ifEmpty { null }).joinToString(" "),
                         color = p.textDim, fontSize = 16.sp, letterSpacing = 3.sp,
                     )
+                }
+                ClockStyle.ANALOG -> AnalogClock(now.hour, now.minute, now.second, home.showSeconds)
+                ClockStyle.WORDS -> Column(horizontalAlignment = align.horizontal()) {
+                    val lines = WordClock.lines(now.hour, now.minute)
+                    lines.forEachIndexed { i, w ->
+                        Text(
+                            w, color = if (i == lines.lastIndex) p.accent else p.text, fontSize = 44.sp, lineHeight = 48.sp,
+                            fontWeight = if (i == lines.lastIndex) FontWeight.Normal else FontWeight.ExtraLight, textAlign = align.textAlign(),
+                        )
+                    }
                 }
                 ClockStyle.MONO -> Text(
                     "$hNoPad:$mm" + (if (home.showSeconds) ":$ss" else "") + (if (ampm.isNotEmpty()) " $ampm" else ""),

@@ -102,7 +102,7 @@ fun WeatherPage(vm: AppViewModel, s: Settings) {
         Row(Modifier.padding(horizontal = 24.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BasicTextField(
                 query, { query = it.replace("\n", "") }, singleLine = true,
-                textStyle = TextStyle(color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent),
+                textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(p.text.copy(alpha = 0.07f)).padding(horizontal = 16.dp, vertical = 14.dp),
                 decorationBox = { inner -> if (query.isEmpty()) Text("Search for a city", color = p.textDim, fontSize = 18.sp); inner() },
@@ -166,13 +166,23 @@ fun AppChooserPage(vm: AppViewModel, s: Settings) {
     val target = vm.chooserTarget
     val installed by vm.installed.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
-    val current = if (target == ChooserTarget.CLOCK) s.clockApp else s.calendarApp
+    val g = s.gestures
+    val current = when (target) {
+        ChooserTarget.CLOCK -> s.clockApp
+        ChooserTarget.CALENDAR -> s.calendarApp
+        ChooserTarget.SWIPE_UP -> g.swipeUp.app
+        ChooserTarget.SWIPE_DOWN -> g.swipeDown.app
+        ChooserTarget.SWIPE_LEFT -> g.swipeLeft.app
+        ChooserTarget.SWIPE_RIGHT -> g.swipeRight.app
+        ChooserTarget.DOUBLE_TAP -> g.doubleTap.app
+    }
+    val isGesture = target != ChooserTarget.CLOCK && target != ChooserTarget.CALENDAR
     val shown = remember(installed, query) {
         if (query.isBlank()) installed else installed.mapNotNull { a -> Fuzzy.score(a.label, query).takeIf { it >= 0 }?.let { a to it } }.sortedByDescending { it.second }.map { it.first }
     }
     fun pick(ref: AppRef?) { vm.setChosenApp(target, ref); vm.pop() }
 
-    PageScaffold(if (target == ChooserTarget.CLOCK) "Clock app" else "Calendar app", onBack = { vm.pop() }, scroll = false) {
+    PageScaffold(if (isGesture) "Choose an app" else if (target == ChooserTarget.CLOCK) "Clock app" else "Calendar app", onBack = { vm.pop() }, scroll = false) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).clip(RoundedCornerShape(50)).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -180,11 +190,11 @@ fun AppChooserPage(vm: AppViewModel, s: Settings) {
             SIcon(SIcons.Search, tint = p.textDim, size = 20.dp)
             Box(Modifier.weight(1f).padding(start = 10.dp)) {
                 if (query.isEmpty()) Text("Filter apps", color = p.textDim, fontSize = 16.sp)
-                BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth())
+                BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth())
             }
         }
         LazyColumn(Modifier.weight(1f)) {
-            item(key = "default") {
+            if (!isGesture) item(key = "default") {
                 ChooserRow(
                     "System default", if (target == ChooserTarget.CLOCK) "Opens your alarms" else "Opens your calendar", current == null,
                 ) { pick(null) }

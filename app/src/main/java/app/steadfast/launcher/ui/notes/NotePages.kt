@@ -107,7 +107,7 @@ fun NoteEditor(vm: AppViewModel) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(if (p.glass) Color(0xE6101015) else p.bg).statusBarsPadding().imePadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(if (p.glass) Color(0xFF101015) else p.bg).statusBarsPadding().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(CircleShape).pressable(onClick = ::close), contentAlignment = Alignment.Center) { SIcon(SIcons.Back, p.text, size = 26.dp) }
                 Box(Modifier.weight(1f))
@@ -120,7 +120,7 @@ fun NoteEditor(vm: AppViewModel) {
                     if (title.isEmpty()) Text("Title", color = p.textDim.copy(alpha = 0.7f), fontSize = 28.sp, fontWeight = FontWeight.Light)
                     BasicTextField(
                         title, { title = it.replace("\n", "") }, singleLine = true,
-                        textStyle = TextStyle(color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Light), cursorBrush = SolidColor(p.accent),
+                        textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Light), cursorBrush = SolidColor(p.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { bodyFocus.requestFocus() }),
                         modifier = Modifier.fillMaxWidth().focusRequester(titleFocus),
@@ -128,7 +128,7 @@ fun NoteEditor(vm: AppViewModel) {
                 }
                 Box(Modifier.padding(top = 12.dp).heightIn(min = 320.dp)) {
                     if (body.isEmpty()) Text("Write something…", color = p.textDim.copy(alpha = 0.7f), fontSize = 17.sp)
-                    BasicTextField(body, { body = it }, textStyle = TextStyle(color = p.text, fontSize = 17.sp, lineHeight = 26.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth().focusRequester(bodyFocus))
+                    BasicTextField(body, { body = it }, textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 17.sp, lineHeight = 26.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth().focusRequester(bodyFocus))
                 }
             }
         }
