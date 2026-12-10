@@ -4,7 +4,7 @@
 
 [Website](https://steadfast.ujjawalsaini.com) · [Download](../../releases/latest) · [Privacy](https://steadfast.ujjawalsaini.com/privacy)
 
-[**Add to Obtainium**](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/spignelon/steadfast-launcher) for automatic updates
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/spignelon/steadfast-launcher"><img src="docs/badge_obtainium.png" alt="Get it on Obtainium" height="48"></a>
 
 Steadfast shows only the apps you choose, puts a **mindful breathing pause** in front of the ones that pull you in, and hides your distractions with a one-tap **focus mode**. Tasks, notes, a timer and Pomodoro live on the home screen, so you rarely need to open anything else. No ads, no trackers, no accounts.
 
@@ -80,7 +80,11 @@ Search only finds apps already on your home screen, and a backup restore can't b
 
 Download the signed APK from the [Releases](../../releases) page, open it on your phone, and set Steadfast as your default home app when it asks. Requires Android 8.0 or newer.
 
-To get updates automatically, add Steadfast to [Obtainium](https://github.com/ImranR98/Obtainium): [**Add to Obtainium**](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/spignelon/steadfast-launcher), or in Obtainium choose Add App and paste `https://github.com/spignelon/steadfast-launcher`.
+To get updates automatically, add Steadfast to [Obtainium](https://github.com/ImranR98/Obtainium):
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/spignelon/steadfast-launcher"><img src="docs/badge_obtainium.png" alt="Get it on Obtainium" height="48"></a>
+
+Or, in Obtainium choose Add App and paste `https://github.com/spignelon/steadfast-launcher`.
 
 ## Privacy
 
