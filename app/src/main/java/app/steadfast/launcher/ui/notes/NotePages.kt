@@ -1,7 +1,5 @@
 package app.steadfast.launcher.ui.notes
 
-import app.steadfast.launcher.ui.theme.pageBackground
-import app.steadfast.launcher.ui.theme.LocalLook
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -114,13 +113,13 @@ fun NoteEditor(vm: AppViewModel) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().pageBackground(p).statusBarsPadding().imePadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(if (p.glass) Color(0xFF101015) else p.bg).statusBarsPadding().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(LocalLook.current.round).pressable(onClick = ::close), contentAlignment = Alignment.Center) { SIcon(SIcons.Back, p.text, size = 26.dp, description = "Back") }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable(onClick = ::close), contentAlignment = Alignment.Center) { SIcon(SIcons.Back, p.text, size = 26.dp, description = "Back") }
                 Box(Modifier.weight(1f))
-                Box(Modifier.size(48.dp).clip(LocalLook.current.round).pressable { vm.togglePin(id) }, contentAlignment = Alignment.Center) { SIcon(SIcons.Pin, if (note.pinned) p.accent else p.textDim, size = 22.dp, description = if (note.pinned) "Unpin note" else "Pin note") }
-                Box(Modifier.size(48.dp).clip(LocalLook.current.round).pressable { menu = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Share, p.textDim, size = 22.dp, description = "Share or export") }
-                Box(Modifier.size(48.dp).clip(LocalLook.current.round).pressable { if (current.isBlank) close() else confirmDelete = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 22.dp, description = "Delete note") }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable { vm.togglePin(id) }, contentAlignment = Alignment.Center) { SIcon(SIcons.Pin, if (note.pinned) p.accent else p.textDim, size = 22.dp, description = if (note.pinned) "Unpin note" else "Pin note") }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable { menu = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Share, p.textDim, size = 22.dp, description = "Share or export") }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable { if (current.isBlank) close() else confirmDelete = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 22.dp, description = "Delete note") }
             }
             Column(Modifier.weight(1f).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 Box {

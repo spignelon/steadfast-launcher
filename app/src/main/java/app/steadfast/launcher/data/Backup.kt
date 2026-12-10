@@ -51,7 +51,7 @@ object BackupCodec {
     const val MIN_LIMIT = 3
     const val MAX_LIMIT = 30
 
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
+    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun encode(backup: Backup): String = json.encodeToString(Backup.serializer(), backup)
 

@@ -1,6 +1,5 @@
 package app.steadfast.launcher.ui.cards
 
-import app.steadfast.launcher.ui.theme.LocalLook
 import android.app.DatePickerDialog
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -16,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,6 +61,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val Danger = Color(0xFFFF6B6B)
 
 fun dueLabel(day: Long): String {
     val today = LocalDate.now().toEpochDay()
@@ -103,7 +105,7 @@ fun TodoCard(vm: AppViewModel, expanded: Boolean, collapsible: Boolean, onToggle
         Column(Modifier.animateContentSize()) {
             // add row
             Row(
-                Modifier.fillMaxWidth().clip(LocalLook.current.pill).background(p.text.copy(alpha = 0.07f)).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.text.copy(alpha = 0.07f)).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
@@ -116,11 +118,11 @@ fun TodoCard(vm: AppViewModel, expanded: Boolean, collapsible: Boolean, onToggle
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Box(Modifier.size(40.dp).clip(LocalLook.current.round).pressable(onClick = pickDraftDue), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(CircleShape).pressable(onClick = pickDraftDue), contentAlignment = Alignment.Center) {
                     SIcon(SIcons.Calendar, if (draftDue != null) p.accent else p.textDim, size = 20.dp, description = "Set due date")
                 }
                 Box(
-                    Modifier.size(40.dp).clip(LocalLook.current.round).background(if (draft.isNotBlank()) p.accent else p.text.copy(alpha = 0.08f))
+                    Modifier.size(40.dp).clip(CircleShape).background(if (draft.isNotBlank()) p.accent else p.text.copy(alpha = 0.08f))
                         .pressable(enabled = draft.isNotBlank(), onClick = { vm.addTask(draft, draftDue); draft = ""; draftDue = null }),
                     contentAlignment = Alignment.Center,
                 ) { SIcon(SIcons.Plus, if (draft.isNotBlank()) p.onAccent else p.textDim, size = 20.dp, description = "Add task") }
@@ -169,7 +171,7 @@ fun TodoCard(vm: AppViewModel, expanded: Boolean, collapsible: Boolean, onToggle
 
             undo?.let { (task, index) ->
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(LocalLook.current.shape(14.dp)).background(p.text.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(p.text.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Task deleted", color = p.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -185,7 +187,7 @@ private fun Check(on: Boolean) {
     val p = LocalPalette.current
     val bg by animateColorAsState(if (on) p.accent else Color.Transparent, label = "check")
     Box(
-        Modifier.size(24.dp).clip(LocalLook.current.round).background(bg).border(1.5.dp, if (on) p.accent else p.text.copy(alpha = 0.3f), LocalLook.current.round),
+        Modifier.size(24.dp).clip(CircleShape).background(bg).border(1.5.dp, if (on) p.accent else p.text.copy(alpha = 0.3f), CircleShape),
         contentAlignment = Alignment.Center,
     ) { if (on) SIcon(SIcons.Check, p.onAccent, size = 15.dp, strokeWidth = 2.6f) }
 }
@@ -224,10 +226,10 @@ private fun TaskRow(
         backgroundContent = {
             val dir = state.dismissDirection
             Box(
-                Modifier.fillMaxSize().clip(LocalLook.current.shape(14.dp)).background(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(
                     when (dir) {
                         SwipeToDismissBoxValue.StartToEnd -> p.accent.copy(alpha = 0.35f)
-                        SwipeToDismissBoxValue.EndToStart -> LocalLook.current.danger.copy(alpha = 0.35f)
+                        SwipeToDismissBoxValue.EndToStart -> Danger.copy(alpha = 0.35f)
                         else -> Color.Transparent
                     },
                 ).padding(horizontal = 16.dp),
@@ -268,7 +270,7 @@ private fun TaskRow(
                 if (task.dueDay != null) Box(Modifier.size(36.dp).pressable { onSetDue(null) }, contentAlignment = Alignment.Center) { SIcon(SIcons.Close, p.textDim, size = 16.dp, description = "Clear due date") }
             } else {
                 Text(task.text, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f).pressable(pressedScale = 0.99f, onClick = onStartEdit))
-                if (task.dueDay != null) Text(dueLabel(task.dueDay), color = if (overdue) LocalLook.current.danger else p.textDim, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
+                if (task.dueDay != null) Text(dueLabel(task.dueDay), color = if (overdue) Danger else p.textDim, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
             }
             if (!swipeable) Box(Modifier.size(36.dp).pressable(onClick = onDelete), contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 18.dp, description = "Delete task") }
         }

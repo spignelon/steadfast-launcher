@@ -1,8 +1,5 @@
 package app.steadfast.launcher.ui.components
 
-import app.steadfast.launcher.ui.theme.pageBackground
-import androidx.compose.foundation.border
-import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -34,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -115,18 +114,13 @@ fun PillButton(
     val fg = if (filled) p.onAccent else p.text
     Box(
         modifier
-            .clip(LocalLook.current.pill)
+            .clip(RoundedCornerShape(50))
             .background(if (enabled) bg else bg.copy(alpha = bg.alpha * 0.35f))
-            .then(if (LocalLook.current.cyber && !filled) Modifier.border(1.dp, p.accent.copy(alpha = if (enabled) 0.8f else 0.25f), LocalLook.current.pill) else Modifier)
             .pressable(enabled = enabled, onClick = onClick)
             .padding(horizontal = if (small) 18.dp else 26.dp, vertical = if (small) 10.dp else 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val cyber = LocalLook.current.cyber
-        Text(
-            if (cyber) text.uppercase() else text, color = fg, fontSize = if (small) 14.sp else 16.sp,
-            fontWeight = if (cyber) FontWeight.Bold else FontWeight.Medium, letterSpacing = if (cyber) 1.5.sp else 0.sp, maxLines = 1,
-        )
+        Text(text, color = fg, fontSize = if (small) 14.sp else 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -144,9 +138,8 @@ fun CircleIconButton(
     Box(
         modifier
             .size(size)
-            .clip(LocalLook.current.round)
+            .clip(CircleShape)
             .background(if (active) p.accent else p.text.copy(alpha = if (p.dark) 0.10f else 0.07f))
-            .then(if (LocalLook.current.cyber && !active) Modifier.border(1.dp, p.accent.copy(alpha = 0.45f), LocalLook.current.round) else Modifier)
             .pressable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -192,9 +185,8 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(LocalLook.current.sheet)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(p.solid)
-                    .cyberFrame(LocalLook.current.sheet, bottomTick = false)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding()
                     .imePadding()
@@ -204,7 +196,7 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .width(36.dp).height(4.dp)
-                        .clip(LocalLook.current.bar(2.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(p.text.copy(alpha = 0.2f)),
                 )
                 Spacer(Modifier.height(12.dp))
@@ -218,18 +210,14 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
 fun SheetAction(title: String, icon: String? = null, danger: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().clip(LocalLook.current.shape(14.dp)).pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 8.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 8.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            SIcon(icon, tint = if (danger) LocalLook.current.danger else p.text, size = 22.dp)
+            SIcon(icon, tint = if (danger) Color(0xFFFF6B6B) else p.text, size = 22.dp)
             Spacer(Modifier.width(16.dp))
         }
-        val cyber = LocalLook.current.cyber
-        Text(
-            if (cyber) title.uppercase() else title, color = if (danger) LocalLook.current.danger else p.text, fontSize = 17.sp,
-            letterSpacing = if (cyber) 1.2.sp else 0.sp, fontWeight = if (cyber) FontWeight.SemiBold else null,
-        )
+        Text(title, color = if (danger) Color(0xFFFF6B6B) else p.text, fontSize = 17.sp)
     }
 }
 
@@ -243,28 +231,17 @@ fun PageScaffold(title: String, onBack: () -> Unit, scroll: Boolean = true, acti
     Column(
         Modifier
             .fillMaxSize()
-            .pageBackground(p)
+            .background(if (p.glass) Color(0xFF101015) else p.bg)
             .statusBarsPadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(48.dp).clip(LocalLook.current.round)
-                    .then(if (LocalLook.current.cyber) Modifier.border(1.dp, LocalLook.current.cyan.copy(alpha = 0.7f), LocalLook.current.round) else Modifier)
-                    .pressable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(Modifier.size(48.dp).clip(CircleShape).pressable(onClick = onBack), contentAlignment = Alignment.Center) {
                 SIcon(SIcons.Back, tint = p.text, size = 26.dp, description = "Back")
             }
             Spacer(Modifier.weight(1f))
             actions()
         }
-        if (LocalLook.current.cyber) {
-            GlitchText(title.uppercase(), p.accent, 38.sp, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), letterSpacing = 1.sp)
-            Row(Modifier.padding(horizontal = 24.dp).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(56.dp).height(3.dp).background(p.accent))
-                Box(Modifier.padding(start = 4.dp).weight(1f).height(1.dp).background(p.accent.copy(alpha = 0.3f)))
-            }
-        } else Text(
+        Text(
             title, color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Light,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
@@ -286,9 +263,7 @@ fun PageScaffold(title: String, onBack: () -> Unit, scroll: Boolean = true, acti
 fun SectionLabel(text: String) {
     val p = LocalPalette.current
     Text(
-        if (LocalLook.current.cyber) "/// ${text.uppercase()}_" else text.uppercase(),
-        color = if (LocalLook.current.cyber) LocalLook.current.cyan else p.accent, fontSize = if (LocalLook.current.cyber) 13.sp else 12.sp,
-        fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp,
+        text.uppercase(), color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp,
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 8.dp),
     )
 }
@@ -350,16 +325,12 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
             val on = value == selected
             Box(
                 Modifier
-                    .clip(LocalLook.current.pill)
+                    .clip(RoundedCornerShape(50))
                     .background(if (on) p.accent else p.text.copy(alpha = 0.08f))
                     .pressable(pressedScale = 0.94f) { onSelect(value) }
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             ) {
-                val cyber = LocalLook.current.cyber
-                Text(
-                    if (cyber && label.length > 2) label.uppercase() else label, color = if (on) p.onAccent else p.text, fontSize = 14.sp,
-                    letterSpacing = if (cyber) 1.sp else 0.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                )
+                Text(label, color = if (on) p.onAccent else p.text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
             }
         }
     }

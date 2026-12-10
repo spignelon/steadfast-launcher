@@ -1,6 +1,5 @@
 package app.steadfast.launcher.ui.settings
 
-import app.steadfast.launcher.ui.theme.LocalLook
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,7 +66,7 @@ private fun TextBox(value: String, onChange: (String) -> Unit, placeholder: Stri
         value, { onChange(it.replace("\n", "")) }, singleLine = true,
         textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = modifier.clip(LocalLook.current.shape(16.dp)).background(p.text.copy(alpha = 0.07f)).padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).background(p.text.copy(alpha = 0.07f)).padding(horizontal = 16.dp, vertical = 14.dp),
         decorationBox = { inner ->
             if (value.isEmpty()) Text(placeholder, color = p.textDim, fontSize = 18.sp)
             inner()
@@ -168,7 +169,7 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
                     names.forEachIndexed { i, n ->
                         val on = sched.days shr i and 1 == 1
                         Box(
-                            Modifier.weight(1f).height(44.dp).clip(LocalLook.current.round)
+                            Modifier.weight(1f).height(44.dp).clip(CircleShape)
                                 .background(if (on) p.accent else p.text.copy(alpha = 0.08f))
                                 .pressable(pressedScale = 0.92f) { setSchedule { it.copy(days = it.days xor (1 shl i)) } },
                             contentAlignment = Alignment.Center,

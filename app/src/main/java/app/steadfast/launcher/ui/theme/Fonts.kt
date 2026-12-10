@@ -25,7 +25,6 @@ object Fonts {
         AppFont.JETBRAINS_MONO to "JetBrains Mono",
         AppFont.FRAUNCES to "Fraunces",
         AppFont.CAVEAT to "Caveat",
-        AppFont.RAJDHANI to "Rajdhani",
         AppFont.CUSTOM to "Your font",
     )
 
@@ -39,21 +38,10 @@ object Fonts {
         weights.map { w -> Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) },
     )
 
-    /** Rajdhani ships as four static weights (subset to Latin), unlike the variable fonts above. */
-    private fun rajdhani(): FontFamily = FontFamily(
-        Font(R.font.rajdhani_regular, FontWeight.Light), Font(R.font.rajdhani_regular, FontWeight.Normal),
-        Font(R.font.rajdhani_medium, FontWeight.Medium), Font(R.font.rajdhani_semibold, FontWeight.SemiBold),
-        Font(R.font.rajdhani_bold, FontWeight.Bold), Font(R.font.rajdhani_bold, FontWeight.ExtraBold),
-    )
-
-    /** Used for cyberpunk headings whatever font the user chose. */
-    fun hud(): FontFamily = bundled.getOrPut(AppFont.RAJDHANI) { rajdhani() }
-
     private val bundled = HashMap<AppFont, FontFamily>()
 
     fun family(font: AppFont, context: Context): FontFamily = when (font) {
         AppFont.SYSTEM -> FontFamily.Default
-        AppFont.RAJDHANI -> bundled.getOrPut(font) { rajdhani() }
         AppFont.CUSTOM -> customFile(context).takeIf { it.exists() }?.let { file ->
             runCatching { FontFamily(Font(file, FontWeight.Normal)) }.getOrNull()
         } ?: FontFamily.Default

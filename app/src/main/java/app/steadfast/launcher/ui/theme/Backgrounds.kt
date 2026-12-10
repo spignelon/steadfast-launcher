@@ -22,8 +22,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,60 +78,8 @@ fun SteadfastBackground(theme: ThemeSettings, p: Palette, style: Background) {
         Background.ANIMATED -> AnimatedGradient(p)
         Background.WALLPAPER -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = theme.wallpaperDim)))
         Background.IMAGE -> PictureBackground(theme, p)
-        Background.CYBER -> CyberBackground(p)
     }
 }
-
-/**
- * "Neon grid": near-black with a teal-black fade, a hot-pink glow on the horizon, a faint cyan floor grid
- * in perspective and fine scanlines. Drawn once and cached, so it costs nothing while idle.
- */
-@Composable
-private fun CyberBackground(p: Palette) {
-    Box(Modifier.fillMaxSize().cyberBackdrop(p))
-}
-
-/** The neon-grid backdrop as a modifier, so full-screen pages can wear it too. */
-fun Modifier.cyberBackdrop(p: Palette, gridAlpha: Float = 0.26f): Modifier = this.background(p.bg).drawWithCache {
-    val cyan = Color(0xFF00F0FF)
-    val pink = Color(0xFFFF2A6D)
-    val w = size.width
-    val h = size.height
-    val horizon = h * 0.64f
-    val sky = Brush.verticalGradient(listOf(p.bg, Color(0xFF04141A)), startY = 0f, endY = horizon)
-    val glow = Brush.radialGradient(
-        listOf(pink.copy(alpha = if (gridAlpha < 0.2f) 0.2f else 0.34f), pink.copy(alpha = 0.0f)),
-        center = Offset(w / 2f, horizon), radius = w * 0.75f,
-    )
-    val hair = 1.dp.toPx()
-    onDrawBehind {
-        drawRect(sky, size = androidx.compose.ui.geometry.Size(w, horizon))
-        // horizon glow, squashed so it hugs the line
-        scale(1f, 0.38f, pivot = Offset(w / 2f, horizon)) { drawRect(glow, size = size) }
-        drawLine(pink.copy(alpha = 0.75f), Offset(0f, horizon), Offset(w, horizon), strokeWidth = hair * 1.5f)
-        // floor grid: rays from the vanishing point, rows closing up towards the horizon
-        for (i in -12..12) {
-            drawLine(cyan.copy(alpha = gridAlpha), Offset(w / 2f, horizon), Offset(w / 2f + i * w * 0.2f, h), strokeWidth = hair)
-        }
-        for (i in 1..9) {
-            val t = i / 9f
-            val y = horizon + (h - horizon) * t * t
-            drawLine(cyan.copy(alpha = gridAlpha * (0.35f + 0.65f * t)), Offset(0f, y), Offset(w, y), strokeWidth = hair)
-        }
-        // scanlines
-        val step = 4.dp.toPx()
-        var y = 0f
-        while (y < h) {
-            drawRect(Color.White.copy(alpha = 0.035f), Offset(0f, y), androidx.compose.ui.geometry.Size(w, hair))
-            y += step
-        }
-    }
-}
-
-/** Page background: the neon grid in Cyberpunk, the plain colour (or dark glass fallback) elsewhere. */
-@Composable
-fun Modifier.pageBackground(p: Palette, glassFallback: Color = Color(0xFF101015)): Modifier =
-    if (LocalLook.current.grid) cyberBackdrop(p, gridAlpha = 0.11f) else background(if (p.glass) glassFallback else p.bg)
 
 @Composable
 private fun AnimatedGradient(p: Palette) {

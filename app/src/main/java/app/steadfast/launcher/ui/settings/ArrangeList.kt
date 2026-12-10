@@ -1,6 +1,5 @@
 package app.steadfast.launcher.ui.settings
 
-import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,7 +105,7 @@ fun ArrangeList(apps: List<AppRef>, onMove: (from: Int, to: Int) -> Unit, modifi
                 Modifier
                     .fillMaxWidth().height(RowHeight)
                     .graphicsLayer { translationY = if (isDragged) offset else animatedShift; alpha = if (isDragged) 0.95f else 1f }
-                    .then(if (isDragged) Modifier.shadow(8.dp, LocalLook.current.shape(14.dp)).background(p.surface.copy(alpha = 1f), LocalLook.current.shape(14.dp)) else Modifier)
+                    .then(if (isDragged) Modifier.shadow(8.dp, RoundedCornerShape(14.dp)).background(p.surface.copy(alpha = 1f), RoundedCornerShape(14.dp)) else Modifier)
                     .padding(start = 24.dp)
                     .semantics {
                         customActions = buildList {

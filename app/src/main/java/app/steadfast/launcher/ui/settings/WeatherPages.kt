@@ -1,6 +1,5 @@
 package app.steadfast.launcher.ui.settings
 
-import app.steadfast.launcher.ui.theme.LocalLook
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -106,7 +106,7 @@ fun WeatherPage(vm: AppViewModel, s: Settings) {
                 query, { query = it.replace("\n", "") }, singleLine = true,
                 textStyle = TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
-                modifier = Modifier.weight(1f).clip(LocalLook.current.shape(16.dp)).background(p.text.copy(alpha = 0.07f)).padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(p.text.copy(alpha = 0.07f)).padding(horizontal = 16.dp, vertical = 14.dp),
                 decorationBox = { inner -> if (query.isEmpty()) Text("Search for a city", color = p.textDim, fontSize = 18.sp); inner() },
             )
             PillButton("Search", ::search, enabled = query.trim().length >= 2 && !searching)
@@ -146,12 +146,12 @@ fun WeatherPage(vm: AppViewModel, s: Settings) {
             WeatherParsing.aqiValue(snap, w.aqiScale)?.let { v ->
                 SettingRow("Air quality", "${WeatherParsing.aqiCategory(v, w.aqiScale)}${snap.pm25?.let { " · PM2.5 ${"%.0f".format(it)} µg/m³" } ?: ""}")
             }
-            vm.weatherError?.let { Text(it, color = LocalLook.current.danger, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
+            vm.weatherError?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF6B6B), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
             Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
                 PillButton(if (vm.weatherBusy) "Refreshing…" else "Refresh now", { vm.refreshWeather(force = true) }, filled = false, enabled = !vm.weatherBusy)
             }
         } else vm.weatherError?.let {
-            Text(it, color = LocalLook.current.danger, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF6B6B), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
 
         Text(
@@ -189,7 +189,7 @@ fun AppChooserPage(vm: AppViewModel, s: Settings) {
     PageScaffold(title, onBack = { vm.pop() }, scroll = false) {
         if (waiting != null) {
             val now by rememberStampNow(vm)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).clip(LocalLook.current.shape(20.dp)).background(p.text.copy(alpha = 0.07f)).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).clip(RoundedCornerShape(20.dp)).background(p.text.copy(alpha = 0.07f)).padding(16.dp)) {
                 Text("${waiting.app.label} is waiting", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 PendingControls(vm, waiting, now, Modifier.padding(top = 4.dp))
             }
@@ -200,7 +200,7 @@ fun AppChooserPage(vm: AppViewModel, s: Settings) {
             )
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).clip(LocalLook.current.pill).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).clip(RoundedCornerShape(50)).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SIcon(SIcons.Search, tint = p.textDim, size = 20.dp)

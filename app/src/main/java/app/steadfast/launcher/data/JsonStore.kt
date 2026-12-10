@@ -17,8 +17,6 @@ import java.io.OutputStream
 
 val AppJson = Json {
     ignoreUnknownKeys = true
-    // A value from a newer version (a theme added later) falls back to the default instead of breaking the read.
-    coerceInputValues = true
     encodeDefaults = true
 }
 

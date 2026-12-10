@@ -49,9 +49,6 @@ object Palettes {
     val Sand = Palette(c(0xEFE6D6), c(0xE0D3B8), c(0xF8F1E4), c(0x2B2418), c(0x7A6C55), c(0x0F766E), Color.White, false)
     val Glass = Palette(Color.Transparent, Color.Transparent, Color(0x24FFFFFF), Color.White, Color(0xB3FFFFFF), c(0x9CC9FF), Color.Black, true, glass = true)
 
-    /** Black, signal yellow, cyan: the game's HUD. Text is a warm off-white; dim text is a muted grey-blue. */
-    val Cyberpunk = Palette(c(0x000000), c(0x050A0E), c(0x0B1014), c(0xF4F1DE), c(0x7F8B94), c(0xFCEE0A), Color.Black, true)
-
     fun of(preset: ThemePreset): Palette = when (preset) {
         ThemePreset.MIDNIGHT -> Midnight
         ThemePreset.NORD -> Nord
@@ -62,7 +59,6 @@ object Palettes {
         ThemePreset.PAPER -> Paper
         ThemePreset.SAND -> Sand
         ThemePreset.GLASS -> Glass
-        ThemePreset.CYBERPUNK -> Cyberpunk
         ThemePreset.MATERIAL_YOU -> Midnight // resolved with a Context in SteadfastTheme
     }
 
@@ -77,7 +73,6 @@ object Palettes {
         ThemePreset.SAND to "Sand",
         ThemePreset.GLASS to "Glass",
         ThemePreset.MATERIAL_YOU to "Material You",
-        ThemePreset.CYBERPUNK to "Cyberpunk",
     )
 }
 
@@ -112,12 +107,7 @@ fun SteadfastTheme(theme: ThemeSettings, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val family = remember(theme.font, theme.assetRev) { Fonts.family(theme.font, context) }
     val typography = remember(family) { Fonts.typography(family) }
-    val look = when {
-        theme.preset != ThemePreset.CYBERPUNK -> Looks.Soft
-        theme.background == app.steadfast.launcher.model.Background.CYBER -> Looks.Cyber
-        else -> Looks.CyberFlat
-    }
-    CompositionLocalProvider(LocalPalette provides p, LocalAppFont provides family, LocalLook provides look) {
+    CompositionLocalProvider(LocalPalette provides p, LocalAppFont provides family) {
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
 }

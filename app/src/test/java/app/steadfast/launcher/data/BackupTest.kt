@@ -247,17 +247,4 @@ class BackupTest {
         assertEquals(AppFont.SYSTEM, merged.theme.font)
         assertNotNull(merged.theme.assetRev)
     }
-
-    @Test fun cyberpunkChoicesSurviveABackup() {
-        val b = Backup(settings = ThemePacks.applyCyberpunk(settings()))
-        val back = (BackupCodec.decode(BackupCodec.encode(b)) as BackupResult.Ok).backup
-        assertEquals(b, back)
-    }
-
-    @Test fun aThemeFromTheFutureFallsBackInsteadOfBreakingTheBackup() {
-        val text = BackupCodec.encode(Backup()).replace("\"preset\": \"MIDNIGHT\"", "\"preset\": \"FROM_THE_FUTURE\"")
-        val r = BackupCodec.decode(text)
-        assertTrue(r is BackupResult.Ok)
-        assertEquals(app.steadfast.launcher.model.ThemePreset.MIDNIGHT, (r as BackupResult.Ok).backup.settings.theme.preset)
-    }
 }
