@@ -6,6 +6,9 @@ import app.steadfast.launcher.data.NoteStore
 import app.steadfast.launcher.data.SettingsStore
 import app.steadfast.launcher.data.TaskStore
 import app.steadfast.launcher.data.TimerStore
+import app.steadfast.launcher.data.LocationProvider
+import app.steadfast.launcher.data.WeatherRepository
+import app.steadfast.launcher.data.WeatherStore
 import app.steadfast.launcher.timer.TimerScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +27,11 @@ class SteadfastApp : Application() {
         private set
     lateinit var timer: TimerStore
         private set
+    lateinit var weatherStore: WeatherStore
+        private set
+    val weather = WeatherRepository()
+    lateinit var location: LocationProvider
+        private set
     lateinit var timerScheduler: TimerScheduler
         private set
 
@@ -33,6 +41,8 @@ class SteadfastApp : Application() {
         tasks = TaskStore(this)
         notes = NoteStore(this)
         timer = TimerStore(this)
+        weatherStore = WeatherStore(this)
+        location = LocationProvider(this)
         timerScheduler = TimerScheduler(this, timer).also { it.createChannel() }
         apps = AppRepository(this, appScope)
         apps.start()

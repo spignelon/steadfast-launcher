@@ -10,6 +10,10 @@ import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.LimitLockPolicy
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.model.AppPrefs
+import app.steadfast.launcher.model.GeoPlace
+import app.steadfast.launcher.model.WeatherSettings
+import app.steadfast.launcher.model.WeatherSnapshot
+import app.steadfast.launcher.model.WeatherSource
 import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.CardType
 import app.steadfast.launcher.model.LayoutMode
@@ -32,7 +36,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP }
+
+enum class ChooserTarget { CLOCK, CALENDAR }
 
 private const val MAX_PROFILES = 6
 
@@ -101,6 +107,93 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPause(ref: AppRef, seconds: Int) = updatePrefs(ref) { it.copy(pauseSeconds = seconds) }
     fun renameApp(ref: AppRef, label: String) = updatePrefs(ref) { it.copy(label = label.trim().ifEmpty { null }) }
+
+    // ---- weather ----
+
+    val weather: StateFlow<WeatherSnapshot> = container.weatherStore.data
+        .stateIn(viewModelScope, SharingStarted.Eagerly, WeatherSnapshot())
+    var weatherBusy by mutableStateOf(false)
+        private set
+    var weatherError by mutableStateOf<String?>(null)
+    private var lastWeatherAttempt = 0L
+
+    private fun coarse(v: Double) = Math.round(v * 100) / 100.0 // ~1 km: plenty for weather, and kinder to privacy
+
+    /** Refreshes when the reading is older than 30 minutes or the place changed. [force] skips those checks. */
+    fun refreshWeather(force: Boolean = false) {
+        refreshWeather(settings.value?.weather ?: return, force)
+    }
+
+    /** Takes the settings explicitly so a change can refresh before its own save has propagated. */
+    private fun refreshWeather(w: WeatherSettings, force: Boolean) {
+        if (!w.enabled || !w.hasPlace || weatherBusy) return
+        val now = System.currentTimeMillis()
+        val snap = weather.value
+        if (!force) {
+            val stale = snap.fetchedAt == 0L || now - snap.fetchedAt > 30 * 60_000L || snap.lat != w.lat || snap.lon != w.lon
+            if (!stale || now - lastWeatherAttempt < 5 * 60_000L) return
+        }
+        lastWeatherAttempt = now
+        weatherBusy = true
+        viewModelScope.launch {
+            try {
+                var lat = w.lat
+                var lon = w.lon
+                if (w.source == WeatherSource.GPS) {
+                    container.location.current()?.let {
+                        lat = coarse(it.latitude); lon = coarse(it.longitude)
+                        if (lat != w.lat || lon != w.lon) update { s -> s.copy(weather = s.weather.copy(lat = lat, lon = lon)) }
+                    }
+                }
+                val fresh = container.weather.fetch(lat, lon, w.place, System.currentTimeMillis())
+                container.weatherStore.update { fresh }
+                weatherError = null
+            } catch (_: Exception) {
+                weatherError = "Couldn't reach the weather service. Check your connection."
+            } finally {
+                weatherBusy = false
+            }
+        }
+    }
+
+    fun updateWeather(f: (WeatherSettings) -> WeatherSettings) = update { it.copy(weather = f(it.weather)) }
+
+    suspend fun searchPlaces(query: String): List<GeoPlace>? =
+        try { container.weather.search(query) } catch (_: Exception) { null }
+
+    fun choosePlace(p: GeoPlace) {
+        val next = (settings.value?.weather ?: WeatherSettings()).copy(enabled = true, source = WeatherSource.CITY, hasPlace = true, place = p.name, lat = p.lat, lon = p.lon)
+        updateWeather { next }
+        weatherError = null
+        refreshWeather(next, force = true)
+    }
+
+    fun hasLocationPermission() = container.location.hasPermission()
+
+    /** Call once ACCESS_COARSE_LOCATION is granted. */
+    fun useMyLocation() {
+        viewModelScope.launch {
+            weatherBusy = true
+            val loc = container.location.current()
+            weatherBusy = false
+            if (loc == null) { weatherError = "Couldn't get your location. Is location turned on?"; return@launch }
+            val next = (settings.value?.weather ?: WeatherSettings()).copy(enabled = true, source = WeatherSource.GPS, hasPlace = true, place = "My location", lat = coarse(loc.latitude), lon = coarse(loc.longitude))
+            updateWeather { next }
+            weatherError = null
+            refreshWeather(next, force = true)
+        }
+    }
+
+    // ---- clock & calendar app choosers ----
+
+    var chooserTarget by mutableStateOf(ChooserTarget.CLOCK)
+        private set
+
+    fun chooseApp(target: ChooserTarget) { chooserTarget = target; push(Route.CHOOSE_APP) }
+
+    fun setChosenApp(target: ChooserTarget, ref: AppRef?) = update {
+        if (target == ChooserTarget.CLOCK) it.copy(clockApp = ref) else it.copy(calendarApp = ref)
+    }
 
     // ---- profiles ----
 

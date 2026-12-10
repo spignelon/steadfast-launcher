@@ -5,6 +5,7 @@ import app.steadfast.launcher.model.NoteList
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.TaskList
 import app.steadfast.launcher.model.TimerState
+import app.steadfast.launcher.model.WeatherSnapshot
 
 class SettingsStore(context: Context) {
     private val store = JsonStore(context, "settings", Settings.serializer(), Settings())
@@ -28,4 +29,10 @@ class TimerStore(context: Context) {
     private val store = JsonStore(context, "timer", TimerState.serializer(), TimerState())
     val data get() = store.data
     suspend fun update(transform: (TimerState) -> TimerState) = store.update(transform)
+}
+
+class WeatherStore(context: Context) {
+    private val store = JsonStore(context, "weather", WeatherSnapshot.serializer(), WeatherSnapshot())
+    val data get() = store.data
+    suspend fun update(transform: (WeatherSnapshot) -> WeatherSnapshot) = store.update(transform)
 }

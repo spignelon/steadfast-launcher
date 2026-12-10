@@ -2,7 +2,7 @@
 
 A calm, minimalist Android launcher for the apps you actually need. Built from scratch in Kotlin and Jetpack Compose. No ads, no trackers, no accounts.
 
-> Status: early development (v0.3). See the roadmap below.
+> Status: early development (v0.4). See the roadmap below.
 
 ## Idea
 
@@ -21,9 +21,11 @@ Available now:
 - **Profiles** (Work, Personal, Trading and more), each with its own apps, limit and hidden-in-focus list. Switch from chips on the home screen, or set a day-and-time schedule that switches for you
 - **Mindful pause**: a 5, 10 or 30 second breathing countdown before chosen apps open. Set it per app, with "Not now" always available
 - **Focus mode** with a per-profile hidden-apps list and a status line on the home screen; rename any app from its long-press menu
+- **Weather and air quality** under the clock, from Open-Meteo (no account or key). Pick a city or use one-shot approximate location. °C/°F and US/European AQI
+- **Choose your clock and calendar apps**: the clock opens the app you pick, and so does the date
 - Works on Android 8.0+ and targets Android 16; no broad `QUERY_ALL_PACKAGES` permission
 
-Planned (see milestones): weather and air quality, gestures, icon packs, JSON backup and restore.
+Planned (see milestones): gestures, icon packs, JSON backup and restore.
 
 ## Build
 

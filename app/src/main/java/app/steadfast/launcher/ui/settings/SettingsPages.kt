@@ -86,6 +86,9 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SettingRow("Home apps", "${s.profile.apps.size} of ${s.profile.limit} apps", onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("App limit", "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Weather", if (s.weather.enabled && s.weather.hasPlace) "On · ${s.weather.place}" else "Temperature and air quality", onClick = { vm.push(Route.WEATHER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Clock app", s.clockApp?.label ?: "System default", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.CLOCK) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Calendar app", s.calendarApp?.label ?: "System default", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.CALENDAR) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Appearance", "Theme, clock, app list", onClick = { vm.push(Route.APPEARANCE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Cards & layout", "Tasks, notes, timer", onClick = { vm.push(Route.CARDS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("All notes", onClick = { vm.push(Route.NOTES_LIST) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }

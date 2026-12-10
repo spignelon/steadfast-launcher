@@ -41,6 +41,8 @@ import app.steadfast.launcher.ui.settings.ProfilesPage
 import app.steadfast.launcher.ui.settings.ProfileEditPage
 import app.steadfast.launcher.ui.settings.PauseSettingsPage
 import app.steadfast.launcher.ui.settings.FocusSettingsPage
+import app.steadfast.launcher.ui.settings.WeatherPage
+import app.steadfast.launcher.ui.settings.AppChooserPage
 import app.steadfast.launcher.ui.pause.MindfulPause
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SteadfastTheme
@@ -59,7 +61,7 @@ fun SteadfastRoot(vm: AppViewModel) {
     // Profile schedules: check when we come to the front and every 30 seconds while visible.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); delay(30_000) } }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); vm.refreshWeather(); delay(30_000) } }
     }
 
     SteadfastTheme(s.theme) {
@@ -110,6 +112,8 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.PROFILE_EDIT -> ProfileEditPage(vm, s)
                         Route.PAUSE -> PauseSettingsPage(vm, s)
                         Route.FOCUS -> FocusSettingsPage(vm, s)
+                        Route.WEATHER -> WeatherPage(vm, s)
+                        Route.CHOOSE_APP -> AppChooserPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
                 }

@@ -1,5 +1,11 @@
 package app.steadfast.launcher.ui.home
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.steadfast.launcher.model.WeatherSnapshot
+import app.steadfast.launcher.model.WeatherSettings
+import app.steadfast.launcher.model.AqiScale
+import app.steadfast.launcher.data.WeatherParsing
 import android.content.Intent
 import android.provider.AlarmClock
 import android.provider.MediaStore
@@ -335,6 +341,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
     val home = settings.home
     item(key = "clock") {
         ClockHeader(home, onClockClick = openClock, onDateClick = openCalendar, modifier = Modifier.fillMaxWidth())
+        if (settings.weather.enabled && settings.weather.hasPlace) {
+            val snap by vm.weather.collectAsStateWithLifecycle()
+            WeatherLine(snap, settings.weather, home.align.arrangement(), onClick = { vm.refreshWeather(force = true) })
+        }
         Spacer(Modifier.height(if (settings.profiles.size > 1 || settings.focusMode) 22.dp else 36.dp))
     }
     if (settings.profiles.size > 1) item(key = "profiles") {
@@ -370,6 +380,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
                 modifier = Modifier.pressable(onClick = { vm.push(Route.SETTINGS) }).padding(vertical = 14.dp),
             )
         }
+    }
+}
+
+/** One quiet line under the date: "18° Partly cloudy · AQI 42 Good". Tap to refresh. */
+@Composable
+private fun WeatherLine(snap: WeatherSnapshot, w: WeatherSettings, arrangement: Arrangement.Horizontal, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val text = WeatherParsing.summary(snap, w.fahrenheit, w.aqiScale)
+    if (text.isEmpty()) return
+    val aqi = WeatherParsing.aqiValue(snap, w.aqiScale)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(top = 4.dp).pressable(pressedScale = 0.97f, onClick = onClick),
+        horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text, color = p.textDim, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { contentDescription = "Weather: $text. Double tap to refresh." },
+        )
+        if (aqi != null && w.aqiScale == AqiScale.US && aqi > 100) Text("  !", color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 

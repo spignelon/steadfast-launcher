@@ -90,6 +90,7 @@ data class Settings(
     val appPrefs: Map<String, AppPrefs> = emptyMap(),
     val theme: ThemeSettings = ThemeSettings(),
     val home: HomeSettings = HomeSettings(),
+    val weather: WeatherSettings = WeatherSettings(),
     val clockApp: AppRef? = null,
     val calendarApp: AppRef? = null,
     val layout: LayoutMode = LayoutMode.SCROLL,
