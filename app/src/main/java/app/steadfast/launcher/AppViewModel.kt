@@ -7,6 +7,11 @@ import app.steadfast.launcher.gestures.SystemActions
 import app.steadfast.launcher.model.GestureType
 import app.steadfast.launcher.model.GestureAction
 import app.steadfast.launcher.ui.theme.Fonts
+import app.steadfast.launcher.data.ThemePacks
+import app.steadfast.launcher.data.themes.ThemeException
+import app.steadfast.launcher.data.themes.ThemePicture
+import app.steadfast.launcher.data.themes.ThemeSpec
+import app.steadfast.launcher.data.themes.ThemeStore
 import app.steadfast.launcher.ui.theme.BackgroundImages
 import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.AppFont
@@ -38,6 +43,7 @@ import app.steadfast.launcher.model.Task
 import app.steadfast.launcher.model.TimerState
 import java.util.UUID
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.first
@@ -175,6 +181,64 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 assetMessage = null
                 update { it.copy(theme = it.theme.copy(font = AppFont.CUSTOM, customFontName = name, assetRev = it.theme.assetRev + 1)) }
             } else assetMessage = "That file isn't a font Android can read. Use a .ttf or .otf file."
+        }
+    }
+
+    // ---- imported themes ----
+
+    var themeMessage by mutableStateOf<String?>(null)
+    var themeBusy by mutableStateOf(false)
+        private set
+    /** Bumped whenever the installed themes change, so lists refresh. */
+    var themeRev by mutableIntStateOf(0)
+        private set
+
+    /** Reads and installs the theme .zip at [uri]. [onDone] gets the theme on success (on the main thread). */
+    fun importTheme(uri: android.net.Uri, onDone: (ThemeSpec) -> Unit) {
+        val ctx = getApplication<Application>()
+        themeMessage = null
+        themeBusy = true
+        viewModelScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try { Result.success(ThemeStore.import(ctx, uri)) }
+                catch (e: ThemeException) { Result.failure(e) }
+                catch (e: Exception) { Result.failure(ThemeException("That theme couldn't be imported.")) }
+            }
+            themeBusy = false
+            result.onSuccess { spec ->
+                themeRev++
+                update { it.copy(theme = it.theme.copy(assetRev = it.theme.assetRev + 1)) }
+                onDone(spec)
+            }.onFailure { themeMessage = it.message }
+        }
+    }
+
+    fun removeTheme(id: String) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ThemeStore.remove(ctx, id) }
+            themeRev++
+            update { s ->
+                val next = if (s.theme.customTheme == id) ThemePacks.themeRemoved(s) else s
+                next.copy(theme = next.theme.copy(assetRev = next.theme.assetRev + 1))
+            }
+        }
+    }
+
+    fun setThemePicture(id: String, slot: ThemePicture, uri: android.net.Uri) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ThemeStore.setUserPicture(ctx, id, slot, uri) }
+            if (ok) { themeMessage = null; update { it.copy(theme = it.theme.copy(assetRev = it.theme.assetRev + 1)) } }
+            else themeMessage = "That picture couldn't be used. Try a different one."
+        }
+    }
+
+    fun resetThemePictures(id: String) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ThemeStore.clearUserPictures(ctx, id) }
+            update { it.copy(theme = it.theme.copy(assetRev = it.theme.assetRev + 1)) }
         }
     }
 

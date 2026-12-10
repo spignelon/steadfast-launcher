@@ -222,13 +222,14 @@ private fun Stepper(label: String, value: String, onDelta: (Int) -> Unit) {
 @Composable
 private fun Ring(progress: Float?, text: String, caption: String) {
     val p = LocalPalette.current
+    val look = app.steadfast.launcher.ui.theme.LocalLook.current
     Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(210.dp)) {
             val stroke = 7.dp.toPx()
             val inset = stroke / 2
             val sz = Size(size.width - stroke, size.height - stroke)
-            drawArc(p.text.copy(alpha = 0.09f), 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(stroke))
-            if (progress != null) drawArc(p.accent, -90f, 360f * progress.coerceIn(0f, 1f), false, Offset(inset, inset), sz, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(if (look.custom) look.secondary.copy(alpha = 0.18f) else p.text.copy(alpha = 0.09f), 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(stroke))
+            if (progress != null) drawArc(p.accent, -90f, 360f * progress.coerceIn(0f, 1f), false, Offset(inset, inset), sz, style = Stroke(stroke, cap = if (look.squareish) StrokeCap.Butt else StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(text, color = p.text, fontSize = if (text.length > 6) 36.sp else 48.sp, fontWeight = FontWeight.ExtraLight, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)

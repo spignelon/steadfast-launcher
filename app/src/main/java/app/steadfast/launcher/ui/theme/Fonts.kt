@@ -25,6 +25,7 @@ object Fonts {
         AppFont.JETBRAINS_MONO to "JetBrains Mono",
         AppFont.FRAUNCES to "Fraunces",
         AppFont.CAVEAT to "Caveat",
+        AppFont.THEME to "Theme font",
         AppFont.CUSTOM to "Your font",
     )
 
@@ -38,10 +39,16 @@ object Fonts {
         weights.map { w -> Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) },
     )
 
+    /** A font file from an imported theme. A variable font follows the weight; a static one is used as is. */
+    fun fromFile(file: File?): FontFamily? = file?.let { f ->
+        runCatching { FontFamily(weights.map { w -> Font(f, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) }) }.getOrNull()
+    }
+
     private val bundled = HashMap<AppFont, FontFamily>()
 
     fun family(font: AppFont, context: Context): FontFamily = when (font) {
         AppFont.SYSTEM -> FontFamily.Default
+        AppFont.THEME -> FontFamily.Default // the real family comes from the theme in SteadfastTheme
         AppFont.CUSTOM -> customFile(context).takeIf { it.exists() }?.let { file ->
             runCatching { FontFamily(Font(file, FontWeight.Normal)) }.getOrNull()
         } ?: FontFamily.Default

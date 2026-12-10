@@ -1,5 +1,10 @@
 package app.steadfast.launcher.ui.settings
 
+import androidx.compose.foundation.layout.fillMaxSize
+import app.steadfast.launcher.data.ThemePacks
+import app.steadfast.launcher.ui.components.SheetHost
+import app.steadfast.launcher.ui.components.SheetAction
+import app.steadfast.launcher.ui.theme.LocalLook
 import app.steadfast.launcher.ui.theme.Fonts
 import app.steadfast.launcher.model.AppFont
 import android.content.pm.PackageManager
@@ -16,9 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -204,8 +207,8 @@ fun LimitPage(vm: AppViewModel, s: Settings) {
         if (!canRaise) {
             val total = 7L * 24 * 3600 * 1000
             val fraction = (1f - remaining.toFloat() / total).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.text.copy(alpha = 0.1f))) {
-                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.accent))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).height(6.dp).clip(LocalLook.current.bar(3.dp)).background(p.text.copy(alpha = 0.1f))) {
+                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(LocalLook.current.bar(3.dp)).background(p.accent))
             }
         }
         SettingRow(
@@ -244,34 +247,25 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
     val pickFont = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importFont(uri)
     }
+    // An imported theme is a bundle: picking it offers to switch background, font, clock and app list too.
+    var askFullFor by remember { mutableStateOf<app.steadfast.launcher.data.themes.ThemeSpec?>(null) }
+    var askPreviousLook by remember { mutableStateOf(false) }
+    var askRemove by remember { mutableStateOf(false) }
+    val activeSpec = remember(t.customTheme, vm.themeRev, t.assetRev) { t.customTheme?.let { app.steadfast.launcher.data.themes.ThemeStore.spec(ctx, it) } }
+    Box(Modifier.fillMaxSize()) {
     PageScaffold("Appearance", onBack = { vm.pop() }) {
-        SectionLabel("Theme")
-        FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ThemePreset.entries.forEach { preset ->
-                val pal = if (preset == ThemePreset.MATERIAL_YOU) Palettes.Midnight else Palettes.of(preset)
-                val on = t.preset == preset
-                Column(
-                    Modifier.width(96.dp).clip(RoundedCornerShape(18.dp)).pressable(pressedScale = 0.95f) { theme { it.copy(preset = preset) } }
-                        .border(if (on) 2.dp else 1.dp, if (on) p.accent else p.line, RoundedCornerShape(18.dp)).padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier.size(width = 76.dp, height = 52.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (pal.glass) Color(0xFF3A4A66) else pal.bg),
-                    ) {
-                        Box(Modifier.align(Alignment.BottomStart).padding(8.dp).size(14.dp).clip(CircleShape).background(pal.accent))
-                        Box(Modifier.align(Alignment.TopStart).padding(8.dp).size(width = 30.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(pal.text.copy(alpha = 0.8f)))
-                    }
-                    Text(Palettes.names[preset] ?: "", color = p.text, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp), maxLines = 1)
-                }
-            }
-        }
+        ThemeSection(
+            vm, s,
+            onPickCustom = { spec -> vm.update { ThemePacks.applyColours(it, spec) }; askFullFor = spec },
+            onLeaveCustom = { askPreviousLook = true },
+        )
+        if (activeSpec != null) ThemeManageCard(vm, activeSpec, onRemove = { askRemove = true })
         SectionLabel("Background")
         ChoiceChips(
             listOf(
                 Background.SOLID to "Solid", Background.GRADIENT to "Gradient", Background.ANIMATED to "Drifting",
                 Background.WALLPAPER to "Wallpaper", Background.IMAGE to "Picture",
-            ),
+            ) + (if (activeSpec != null) listOf(Background.THEME to "Theme") else emptyList()),
             t.background, { b ->
                 if (b == Background.IMAGE && !t.hasImage) pickPicture.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                 else theme { it.copy(background = b) }
@@ -289,16 +283,16 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
         if (t.background == Background.WALLPAPER || t.background == Background.IMAGE || t.preset == ThemePreset.GLASS) {
             SliderRow("Dim", t.wallpaperDim, 0f..0.8f, "${(t.wallpaperDim * 100).roundToInt()}%") { v -> theme { it.copy(wallpaperDim = v) } }
         }
-        vm.assetMessage?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF6B6B), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) }
+        vm.assetMessage?.let { Text(it, color = LocalLook.current.danger, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) }
 
         SectionLabel("Font")
         FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppFont.entries.filter { it != AppFont.CUSTOM || t.customFontName.isNotEmpty() }.forEach { f ->
+            AppFont.entries.filter { (it != AppFont.CUSTOM || t.customFontName.isNotEmpty()) && (it != AppFont.THEME || activeSpec?.fonts?.body != null) }.forEach { f ->
                 val on = t.font == f
                 val family = remember(f, t.assetRev) { Fonts.family(f, ctx) }
                 Box(
-                    Modifier.clip(RoundedCornerShape(16.dp)).pressable(pressedScale = 0.95f) { theme { it.copy(font = f) } }
-                        .border(if (on) 2.dp else 1.dp, if (on) p.accent else p.line, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.clip(LocalLook.current.shape(16.dp)).pressable(pressedScale = 0.95f) { theme { it.copy(font = f) } }
+                        .border(if (on) 2.dp else 1.dp, if (on) p.accent else p.line, LocalLook.current.shape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     Text(
                         if (f == AppFont.CUSTOM) t.customFontName else Fonts.names[f] ?: "", color = p.text, fontSize = 17.sp,
@@ -316,9 +310,9 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
             accents.forEach { c ->
                 val on = t.accentOverride == c
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape)
+                    Modifier.size(40.dp).clip(LocalLook.current.round)
                         .background(c?.let { Color(it.toInt()) } ?: p.text.copy(alpha = 0.12f))
-                        .border(if (on) 3.dp else 1.dp, if (on) p.text else p.line, CircleShape)
+                        .border(if (on) 3.dp else 1.dp, if (on) p.text else p.line, LocalLook.current.round)
                         .pressable(pressedScale = 0.9f) { theme { it.copy(accentOverride = c) } },
                     contentAlignment = Alignment.Center,
                 ) { if (c == null) Text("A", color = p.textDim, fontSize = 14.sp) }
@@ -329,8 +323,8 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
         ChoiceChips(
             listOf(
                 ClockStyle.THIN to "Thin", ClockStyle.BOLD_STACK to "Bold stack", ClockStyle.MONO to "Mono",
-                ClockStyle.ANALOG to "Analog", ClockStyle.WORDS to "Words",
-            ),
+                ClockStyle.ANALOG to "Analog", ClockStyle.WORDS to "Words", ClockStyle.HUD to "HUD",
+            ) + (if (activeSpec != null) listOf(ClockStyle.THEME to "Theme") else emptyList()),
             h.clockStyle, { v -> home { it.copy(clockStyle = v) } },
         )
         ChoiceChips(listOf<Pair<Boolean?, String>>(null to "System", false to "12 hour", true to "24 hour"), h.use24h, { v -> home { it.copy(use24h = v) } })
@@ -364,6 +358,35 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
         ToggleRow("Fade list edges", "Rows dissolve softly at the top and bottom", h.focusFade) { v -> home { it.copy(focusFade = v) } }
         ToggleRow("Haptic feedback", checked = h.haptics) { v -> home { it.copy(haptics = v) } }
     }
+    SheetHost(askFullFor != null, { askFullFor = null }) {
+        val spec = askFullFor
+        Text("Use everything from ${spec?.name ?: "this theme"}?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(8.dp))
+        Text(
+            "Also switch the background, font, clock, logo, effects and app list to the theme's. You can switch back any time, and your current look is kept.",
+            color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        SheetAction("Yes, use everything", SIcons.Check) { val sp = askFullFor; askFullFor = null; if (sp != null) vm.update { ThemePacks.applyEverything(it, sp) } }
+        SheetAction("Cancel, just the colours", SIcons.Back) { askFullFor = null }
+    }
+    SheetHost(askPreviousLook, { askPreviousLook = false }) {
+        Text("Bring back your previous look?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(8.dp))
+        Text(
+            "The theme changed your background, font, accent colour, clock and app list. Put them back as they were?",
+            color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        SheetAction("Yes, bring them back", SIcons.Check) { askPreviousLook = false; vm.update { ThemePacks.restorePrevious(it) } }
+        SheetAction("Cancel, keep what I have", SIcons.Back) { askPreviousLook = false; vm.update { ThemePacks.forgetPrevious(it) } }
+    }
+    SheetHost(askRemove, { askRemove = false }) {
+        Text("Remove ${activeSpec?.name ?: "this theme"}?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(8.dp))
+        Text(
+            "The theme's files are deleted from this phone. You can import the .zip again any time. Your previous look comes back.",
+            color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        SheetAction("Remove theme", SIcons.Trash, danger = true) { askRemove = false; activeSpec?.let { vm.removeTheme(it.id) } }
+        SheetAction("Cancel", SIcons.Back) { askRemove = false }
+    }
+    }
 }
 
 @Composable
@@ -390,7 +413,7 @@ fun AboutPage(vm: AppViewModel) {
             Text("CREDITS", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Weather and air quality data by Open-Meteo.com, licensed CC BY 4.0.\n\nFonts, each under the SIL Open Font License 1.1: Inter, Space Grotesk, JetBrains Mono, Fraunces and Caveat. Their licence texts ship inside the app.",
+                "Weather and air quality data by Open-Meteo.com, licensed CC BY 4.0.\n\nFonts, each under the SIL Open Font License 1.1: Inter, Space Grotesk, JetBrains Mono, Fraunces and Caveat. Their licence texts ship inside the app.\n\nThemes you import are yours: they live only on this phone, and their art belongs to whoever made it.",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
             )
         }

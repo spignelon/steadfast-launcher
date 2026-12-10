@@ -1,5 +1,15 @@
 package app.steadfast.launcher.ui.components
 
+import app.steadfast.launcher.ui.theme.pageBackground
+import app.steadfast.launcher.ui.theme.panelFrame
+import app.steadfast.launcher.ui.theme.buttonFrame
+import app.steadfast.launcher.ui.theme.buttonTextColor
+import app.steadfast.launcher.data.themes.TitleRule
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.draw.alpha
+import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -31,8 +41,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -110,18 +118,32 @@ fun PillButton(
     small: Boolean = false,
 ) {
     val p = LocalPalette.current
+    val look = LocalLook.current
     val bg = if (filled) p.accent else p.text.copy(alpha = 0.08f)
-    val fg = if (filled) p.onAccent else p.text
+    val fg = buttonTextColor(if (filled) p.onAccent else p.text)
     Box(
         modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (enabled) bg else bg.copy(alpha = bg.alpha * 0.35f))
+            .then(if (!enabled && look.button.style != app.steadfast.launcher.data.themes.FrameStyle.NONE) Modifier.alpha(0.55f) else Modifier)
+            .buttonFrame(look.pill, if (enabled) bg else bg.copy(alpha = bg.alpha * 0.35f), active = filled)
             .pressable(enabled = enabled, onClick = onClick)
             .padding(horizontal = if (small) 18.dp else 26.dp, vertical = if (small) 10.dp else 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = fg, fontSize = if (small) 14.sp else 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(
+            if (look.buttonCaps) text.uppercase() else text, color = fg, fontSize = if (small) 14.sp else 16.sp,
+            fontWeight = if (look.custom) FontWeight(look.buttonWeight.coerceIn(100, 900)) else FontWeight.Medium,
+            letterSpacing = look.buttonSpacing.sp, fontFamily = look.displayFont, maxLines = 1,
+            style = labelStyle(),
+        )
     }
+}
+
+/** The text style for labels on buttons: the normal one, plus the game-GUI drop shadow when the theme asks for it. */
+@Composable
+fun labelStyle(): androidx.compose.ui.text.TextStyle {
+    val look = LocalLook.current
+    val base = LocalTextStyle.current
+    return if (look.button.textShadow) base.copy(shadow = Shadow(Color(0xFF3F3F3F), Offset(3f, 3f), 0f)) else base
 }
 
 @Composable
@@ -138,12 +160,11 @@ fun CircleIconButton(
     Box(
         modifier
             .size(size)
-            .clip(CircleShape)
-            .background(if (active) p.accent else p.text.copy(alpha = if (p.dark) 0.10f else 0.07f))
+            .buttonFrame(LocalLook.current.round, if (active) p.accent else p.text.copy(alpha = if (p.dark) 0.10f else 0.07f), active = active)
             .pressable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
-        SIcon(path, tint = if (active) p.onAccent else p.text, size = size * 0.46f, description = description ?: defaultIconLabel(path))
+        SIcon(path, tint = buttonTextColor(if (active) p.onAccent else p.text), size = size * 0.46f, description = description ?: defaultIconLabel(path))
     }
 }
 
@@ -185,8 +206,7 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(p.solid)
+                    .panelFrame(LocalLook.current.sheet, p.solid)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding()
                     .imePadding()
@@ -196,7 +216,7 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .width(36.dp).height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(LocalLook.current.bar(2.dp))
                         .background(p.text.copy(alpha = 0.2f)),
                 )
                 Spacer(Modifier.height(12.dp))
@@ -210,14 +230,19 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
 fun SheetAction(title: String, icon: String? = null, danger: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 8.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(LocalLook.current.shape(14.dp)).pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 8.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            SIcon(icon, tint = if (danger) Color(0xFFFF6B6B) else p.text, size = 22.dp)
+            SIcon(icon, tint = if (danger) LocalLook.current.danger else p.text, size = 22.dp)
             Spacer(Modifier.width(16.dp))
         }
-        Text(title, color = if (danger) Color(0xFFFF6B6B) else p.text, fontSize = 17.sp)
+        val look = LocalLook.current
+        Text(
+            if (look.buttonCaps) title.uppercase() else title, color = if (danger) look.danger else p.text, fontSize = 17.sp,
+            letterSpacing = look.buttonSpacing.sp, fontFamily = look.displayFont,
+            fontWeight = if (look.custom) FontWeight(look.buttonWeight.coerceIn(100, 900)) else null,
+        )
     }
 }
 
@@ -231,17 +256,41 @@ fun PageScaffold(title: String, onBack: () -> Unit, scroll: Boolean = true, acti
     Column(
         Modifier
             .fillMaxSize()
-            .background(if (p.glass) Color(0xFF101015) else p.bg)
+            .pageBackground(p)
             .statusBarsPadding(),
     ) {
+        val look = LocalLook.current
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).pressable(onClick = onBack), contentAlignment = Alignment.Center) {
-                SIcon(SIcons.Back, tint = p.text, size = 26.dp, description = "Back")
+            Box(
+                Modifier.size(48.dp)
+                    .buttonFrame(look.round, Color.Transparent)
+                    .pressable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                SIcon(SIcons.Back, tint = buttonTextColor(p.text), size = 26.dp, description = "Back")
             }
             Spacer(Modifier.weight(1f))
+            if (look.custom && look.spec?.logo?.showInSettings == true) {
+                ThemeLogoImage(look.spec.logo.size.coerceAtMost(110f), 0.9f, Modifier.padding(end = 8.dp))
+            }
             actions()
         }
-        Text(
+        if (look.custom) {
+            EffectText(
+                if (look.titleCaps) title.uppercase() else title, look.titleColor ?: p.text, look.titleSize.sp,
+                Modifier.padding(horizontal = 24.dp, vertical = 8.dp), fontWeight = FontWeight(look.titleWeight.coerceIn(100, 900)),
+                letterSpacing = look.titleSpacing.sp, fontFamily = look.displayFont,
+            )
+            val rule = look.labelColor ?: p.accent
+            when (look.titleRule) {
+                TitleRule.NONE -> {}
+                TitleRule.LINE -> Box(Modifier.padding(horizontal = 24.dp).padding(bottom = 6.dp).fillMaxWidth().height(1.dp).background(rule.copy(alpha = 0.5f)))
+                TitleRule.BAR, TitleRule.NOTCH -> Row(Modifier.padding(horizontal = 24.dp).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(56.dp).height(3.dp).background(rule))
+                    Box(Modifier.padding(start = 4.dp).weight(1f).height(1.dp).background(rule.copy(alpha = 0.3f)))
+                }
+            }
+        } else Text(
             title, color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Light,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
@@ -262,8 +311,12 @@ fun PageScaffold(title: String, onBack: () -> Unit, scroll: Boolean = true, acti
 @Composable
 fun SectionLabel(text: String) {
     val p = LocalPalette.current
+    val look = LocalLook.current
+    val shown = if (!look.custom || look.labelCaps) text.uppercase() else text
     Text(
-        text.uppercase(), color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp,
+        look.labelPrefix + shown + look.labelSuffix,
+        color = look.labelColor ?: p.accent, fontSize = if (look.custom) 13.sp else 12.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp, fontFamily = look.displayFont,
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 8.dp),
     )
 }
@@ -323,14 +376,19 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
+            val look = LocalLook.current
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (on) p.accent else p.text.copy(alpha = 0.08f))
+                    .buttonFrame(look.pill, if (on) p.accent else p.text.copy(alpha = 0.08f), active = on)
                     .pressable(pressedScale = 0.94f) { onSelect(value) }
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             ) {
-                Text(label, color = if (on) p.onAccent else p.text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+                Text(
+                    if (look.buttonCaps && label.length > 2) label.uppercase() else label,
+                    color = buttonTextColor(if (on) p.onAccent else p.text), fontSize = 14.sp,
+                    letterSpacing = look.buttonSpacing.sp, fontFamily = look.displayFont, style = labelStyle(),
+                    fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                )
             }
         }
     }

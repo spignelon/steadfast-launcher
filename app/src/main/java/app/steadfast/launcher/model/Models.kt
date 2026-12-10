@@ -49,9 +49,10 @@ data class AppPrefs(
 )
 
 @Serializable enum class ThemePreset { MIDNIGHT, NORD, DRACULA, GRUVBOX, CATPPUCCIN, ROSEPINE, PAPER, SAND, GLASS, MATERIAL_YOU }
-@Serializable enum class Background { SOLID, GRADIENT, ANIMATED, WALLPAPER, IMAGE }
-@Serializable enum class AppFont { SYSTEM, INTER, SPACE_GROTESK, JETBRAINS_MONO, FRAUNCES, CAVEAT, CUSTOM }
-@Serializable enum class ClockStyle { THIN, BOLD_STACK, MONO, ANALOG, WORDS }
+/** THEME = the picture, colours and overlay of the imported theme that is in use. */
+@Serializable enum class Background { SOLID, GRADIENT, ANIMATED, WALLPAPER, IMAGE, THEME }
+@Serializable enum class AppFont { SYSTEM, INTER, SPACE_GROTESK, JETBRAINS_MONO, FRAUNCES, CAVEAT, CUSTOM, THEME }
+@Serializable enum class ClockStyle { THIN, BOLD_STACK, MONO, ANALOG, WORDS, HUD, THEME }
 @Serializable enum class HAlign { START, CENTER, END }
 @Serializable enum class TextCaps { NORMAL, LOWER, UPPER }
 
@@ -70,6 +71,23 @@ data class ThemeSettings(
     val imageBlur: Float = 0f,
     /** Bumped each time the picture or font file changes so caches reload. */
     val assetRev: Int = 0,
+    /** Id of the imported theme (a .zip the user added) that is in use; null = one of the built-in presets above. */
+    val customTheme: String? = null,
+    /** What the look was before an imported theme switched several things at once, so it can be put back. */
+    val packRestore: PackRestore? = null,
+)
+
+/** The appearance choices a theme pack overwrites, kept so the user can go back. */
+@Serializable
+data class PackRestore(
+    val background: Background = Background.GRADIENT,
+    val font: AppFont = AppFont.SYSTEM,
+    val accentOverride: Long? = null,
+    val clockStyle: ClockStyle = ClockStyle.THIN,
+    val caps: TextCaps = TextCaps.NORMAL,
+    val listWeight: Int = 300,
+    val listSizeSp: Int = 30,
+    val align: HAlign = HAlign.START,
 )
 
 @Serializable

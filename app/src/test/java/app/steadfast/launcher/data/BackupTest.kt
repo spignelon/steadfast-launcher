@@ -247,4 +247,18 @@ class BackupTest {
         assertEquals(AppFont.SYSTEM, merged.theme.font)
         assertNotNull(merged.theme.assetRev)
     }
+
+    @Test fun anImportedThemeChoiceSurvivesABackup() {
+        val spec = app.steadfast.launcher.data.themes.ThemeSpec(id = "demo", name = "Demo", fonts = app.steadfast.launcher.data.themes.ThemeFonts(body = "f.ttf"))
+        val b = Backup(settings = ThemePacks.applyEverything(settings(), spec))
+        val back = (BackupCodec.decode(BackupCodec.encode(b)) as BackupResult.Ok).backup
+        assertEquals(b, back)
+    }
+
+    @Test fun aThemeFromTheFutureFallsBackInsteadOfBreakingTheBackup() {
+        val text = BackupCodec.encode(Backup()).replace("\"preset\": \"MIDNIGHT\"", "\"preset\": \"FROM_THE_FUTURE\"")
+        val r = BackupCodec.decode(text)
+        assertTrue(r is BackupResult.Ok)
+        assertEquals(app.steadfast.launcher.model.ThemePreset.MIDNIGHT, (r as BackupResult.Ok).backup.settings.theme.preset)
+    }
 }

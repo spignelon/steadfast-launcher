@@ -1,6 +1,8 @@
 package app.steadfast.launcher.ui.theme
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -52,6 +54,17 @@ object SIcons {
     const val Calendar = "M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16"
 }
 
+/** The names a theme's `icons` map can replace. */
+val SIconNames: Map<String, String> = mapOf(
+    SIcons.Phone to "phone", SIcons.Camera to "camera", SIcons.Search to "search", SIcons.Moon to "focus", SIcons.Plus to "plus",
+    SIcons.Check to "check", SIcons.Close to "close", SIcons.Back to "back", SIcons.Chevron to "chevron", SIcons.ChevronDown to "chevron-down",
+    SIcons.Trash to "trash", SIcons.Edit to "edit", SIcons.Sliders to "settings", SIcons.Info to "info", SIcons.Eye to "eye",
+    SIcons.Palette to "palette", SIcons.Home to "home", SIcons.Lock to "lock", SIcons.Clock to "clock", SIcons.Pin to "pin",
+    SIcons.Share to "share", SIcons.Download to "download", SIcons.Play to "play", SIcons.Pause to "pause", SIcons.Reset to "reset",
+    SIcons.Flag to "flag", SIcons.Skip to "skip", SIcons.Drag to "drag", SIcons.Contacts to "contacts", SIcons.Message to "message",
+    SIcons.Calendar to "calendar",
+)
+
 @Composable
 fun SIcon(
     path: String,
@@ -62,12 +75,19 @@ fun SIcon(
     /** Spoken by screen readers. Leave null when the icon sits next to text that already says it. */
     description: String? = null,
 ) {
-    val parsed = remember(path) { PathParser().parsePathString(path).toPath() }
+    val look = LocalLook.current
+    val squareish = look.squareish
     val a11y = if (description != null) modifier.semantics { contentDescription = description } else modifier
+    val custom = SIconNames[path]?.let { look.images["icon:$it"] }
+    if (custom != null) {
+        Image(custom, null, a11y.size(size), colorFilter = if (look.spec?.iconTint != false) ColorFilter.tint(tint) else null)
+        return
+    }
+    val parsed = remember(path) { PathParser().parsePathString(path).toPath() }
     Canvas(a11y.size(size)) {
         val scale = this.size.minDimension / 24f
         withTransform({ scale(scale, scale, pivot = Offset.Zero) }) {
-            drawPath(parsed, tint, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(parsed, tint, style = Stroke(width = strokeWidth, cap = if (squareish) StrokeCap.Square else StrokeCap.Round, join = if (squareish) StrokeJoin.Miter else StrokeJoin.Round))
         }
     }
 }

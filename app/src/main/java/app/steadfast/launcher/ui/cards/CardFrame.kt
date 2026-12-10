@@ -1,5 +1,7 @@
 package app.steadfast.launcher.ui.cards
 
+import app.steadfast.launcher.ui.theme.panelFrame
+import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,8 +56,7 @@ fun CardFrame(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(p.card),
+            .panelFrame(LocalLook.current.shape(26.dp), p.card),
     ) {
         Row(
             Modifier
@@ -66,7 +66,11 @@ fun CardFrame(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = p.text, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                val look = LocalLook.current
+                Text(
+                    if (look.titleCaps) title.uppercase() else title, color = look.cardTitleColor ?: p.text,
+                    fontSize = 19.sp, fontWeight = FontWeight.Medium, letterSpacing = look.titleSpacing.sp, fontFamily = look.displayFont,
+                )
                 if (subtitle != null) Text(subtitle, color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp), maxLines = 1)
             }
             if (open) actions()

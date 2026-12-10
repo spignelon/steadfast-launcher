@@ -15,6 +15,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import app.steadfast.launcher.model.ThemePreset
+import app.steadfast.launcher.model.AppFont
+import app.steadfast.launcher.model.Background
+import app.steadfast.launcher.data.themes.ThemeSpec
+import app.steadfast.launcher.data.themes.ThemeStore
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
 import app.steadfast.launcher.model.ThemeSettings
 
 @Immutable
@@ -49,6 +56,7 @@ object Palettes {
     val Sand = Palette(c(0xEFE6D6), c(0xE0D3B8), c(0xF8F1E4), c(0x2B2418), c(0x7A6C55), c(0x0F766E), Color.White, false)
     val Glass = Palette(Color.Transparent, Color.Transparent, Color(0x24FFFFFF), Color.White, Color(0xB3FFFFFF), c(0x9CC9FF), Color.Black, true, glass = true)
 
+
     fun of(preset: ThemePreset): Palette = when (preset) {
         ThemePreset.MIDNIGHT -> Midnight
         ThemePreset.NORD -> Nord
@@ -79,24 +87,30 @@ object Palettes {
 val LocalPalette = staticCompositionLocalOf { Palettes.Midnight }
 
 @Composable
-fun resolvePalette(theme: ThemeSettings): Palette {
+fun resolvePalette(theme: ThemeSettings, custom: ThemeSpec? = null): Palette {
     val context = LocalContext.current
     val systemDark = isSystemInDarkTheme()
-    var p = if (theme.preset == ThemePreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= 31) {
+    var p = if (custom != null) paletteOf(custom)
+    else if (theme.preset == ThemePreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= 31) {
         val s = if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         Palette(s.surface, s.surfaceContainerLowest, s.surfaceContainerHigh, s.onSurface, s.onSurfaceVariant, s.primary, s.onPrimary, systemDark)
     } else Palettes.of(theme.preset)
     theme.accentOverride?.let { p = p.withAccent(Color(it.toInt())) }
     // A light theme over a photo or wallpaper would put dark text on a dimmed picture, so read as light-on-dark there.
-    if (!p.dark && (theme.background == app.steadfast.launcher.model.Background.WALLPAPER || theme.background == app.steadfast.launcher.model.Background.IMAGE)) {
+    if (custom == null && !p.dark && (theme.background == app.steadfast.launcher.model.Background.WALLPAPER || theme.background == app.steadfast.launcher.model.Background.IMAGE)) {
         p = Palette(Color.Transparent, Color.Transparent, Color(0x24FFFFFF), Color.White, Color(0xB3FFFFFF), p.accent, p.onAccent, dark = true, glass = true)
     }
     return p
 }
 
+/** The pictures of one imported theme, tagged with which theme and revision they belong to so stale ones are never shown. */
+private class LoadedImages(val id: String, val rev: Int, val map: Map<String, ImageBitmap>)
+
 @Composable
 fun SteadfastTheme(theme: ThemeSettings, content: @Composable () -> Unit) {
-    val p = resolvePalette(theme)
+    val context = LocalContext.current
+    val custom = remember(theme.customTheme, theme.assetRev) { theme.customTheme?.let { ThemeStore.spec(context, it) } }
+    val p = resolvePalette(theme, custom)
     val scheme = if (p.dark) {
         darkColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, onBackground = p.text,
             surface = p.surface, onSurface = p.text, onSurfaceVariant = p.textDim, outline = p.line, secondary = p.accent)
@@ -104,10 +118,26 @@ fun SteadfastTheme(theme: ThemeSettings, content: @Composable () -> Unit) {
         lightColorScheme(primary = p.accent, onPrimary = p.onAccent, background = p.bg, onBackground = p.text,
             surface = p.surface, onSurface = p.text, onSurfaceVariant = p.textDim, outline = p.line, secondary = p.accent)
     }
-    val context = LocalContext.current
-    val family = remember(theme.font, theme.assetRev) { Fonts.family(theme.font, context) }
+    val loaded by produceState<LoadedImages?>(null, custom?.id, theme.assetRev) {
+        value = custom?.let { LoadedImages(it.id, theme.assetRev, ThemeStore.loadImages(context, it)) }
+    }
+    val images = loaded?.takeIf { it.id == custom?.id && it.rev == theme.assetRev }?.map ?: emptyMap()
+    val themeFont = custom != null && theme.font == AppFont.THEME
+    val bodyFont = remember(custom, theme.font, theme.assetRev) {
+        if (themeFont) Fonts.fromFile(ThemeStore.fontFile(context, custom!!, custom.fonts.body)) else null
+    }
+    val displayFont = remember(custom, theme.font, theme.assetRev) {
+        if (themeFont) Fonts.fromFile(ThemeStore.fontFile(context, custom!!, custom.fonts.display ?: custom.fonts.body)) else null
+    }
+    val clockFont = remember(custom, theme.assetRev) {
+        custom?.let { Fonts.fromFile(ThemeStore.fontFile(context, it, it.fonts.clock ?: it.fonts.display ?: it.fonts.body)) }
+    }
+    val family = remember(theme.font, theme.assetRev, bodyFont) { bodyFont ?: Fonts.family(theme.font, context) }
     val typography = remember(family) { Fonts.typography(family) }
-    CompositionLocalProvider(LocalPalette provides p, LocalAppFont provides family) {
+    val look = remember(custom, p, images, displayFont, clockFont, theme.background) {
+        if (custom == null) Look() else buildLook(custom, p, images, displayFont, clockFont, scene = theme.background == Background.THEME)
+    }
+    CompositionLocalProvider(LocalPalette provides p, LocalAppFont provides family, LocalLook provides look) {
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
 }

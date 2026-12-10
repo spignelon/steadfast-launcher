@@ -60,7 +60,13 @@ private fun Route?.depth(): Int = when (this) {
 @Composable
 fun SteadfastRoot(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val s = settings ?: return Box(Modifier.fillMaxSize()) // wallpaper shows for the few ms of first read
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val s = settings?.let { raw ->
+        // A theme that was removed (or never restored with a backup) must not leave "theme" choices behind.
+        val name = raw.theme.customTheme
+        if (name == null || app.steadfast.launcher.data.themes.ThemeStore.spec(context, name) != null) raw
+        else app.steadfast.launcher.data.ThemePacks.withoutThemeParts(raw.copy(theme = raw.theme.copy(customTheme = null)))
+    } ?: return Box(Modifier.fillMaxSize()) // wallpaper shows for the few ms of first read
 
     // Profile schedules: check when we come to the front and every 30 seconds while visible.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -82,6 +88,15 @@ fun SteadfastRoot(vm: AppViewModel) {
 
         Box(Modifier.fillMaxSize()) {
             SteadfastBackground(s.theme, p, bgStyle)
+            val look = app.steadfast.launcher.ui.theme.LocalLook.current
+            val logo = look.spec?.logo
+            if (look.scene && logo != null && logo.placement == app.steadfast.launcher.data.themes.LogoPlace.WATERMARK && look.images["logo"] != null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.BiasAlignment(0f, logo.y.coerceIn(0f, 1f) * 2f - 1f)) {
+                    app.steadfast.launcher.ui.components.ThemeLogoImage(logo.size, logo.opacity)
+                }
+            }
+            // Drifting particles belong to the home screen only: nothing runs while a page or the pause is open.
+            if (look.scene && s.onboarded && vm.stack.isEmpty() && vm.pendingPause == null) app.steadfast.launcher.ui.components.ParticleLayer()
             if (!s.onboarded) {
                 Onboarding(vm)
             } else {
