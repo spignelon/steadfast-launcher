@@ -48,10 +48,10 @@ data class AppPrefs(
     val pauseSeconds: Int = 0,
 )
 
-@Serializable enum class ThemePreset { MIDNIGHT, NORD, DRACULA, GRUVBOX, CATPPUCCIN, ROSEPINE, PAPER, SAND, GLASS, MATERIAL_YOU }
-@Serializable enum class Background { SOLID, GRADIENT, ANIMATED, WALLPAPER, IMAGE }
-@Serializable enum class AppFont { SYSTEM, INTER, SPACE_GROTESK, JETBRAINS_MONO, FRAUNCES, CAVEAT, CUSTOM }
-@Serializable enum class ClockStyle { THIN, BOLD_STACK, MONO, ANALOG, WORDS }
+@Serializable enum class ThemePreset { MIDNIGHT, NORD, DRACULA, GRUVBOX, CATPPUCCIN, ROSEPINE, PAPER, SAND, GLASS, MATERIAL_YOU, CYBERPUNK }
+@Serializable enum class Background { SOLID, GRADIENT, ANIMATED, WALLPAPER, IMAGE, CYBER }
+@Serializable enum class AppFont { SYSTEM, INTER, SPACE_GROTESK, JETBRAINS_MONO, FRAUNCES, CAVEAT, CUSTOM, RAJDHANI }
+@Serializable enum class ClockStyle { THIN, BOLD_STACK, MONO, ANALOG, WORDS, CYBER }
 @Serializable enum class HAlign { START, CENTER, END }
 @Serializable enum class TextCaps { NORMAL, LOWER, UPPER }
 
@@ -70,6 +70,19 @@ data class ThemeSettings(
     val imageBlur: Float = 0f,
     /** Bumped each time the picture or font file changes so caches reload. */
     val assetRev: Int = 0,
+    /** What the look was before a theme pack (Cyberpunk) switched several things at once, so it can be put back. */
+    val packRestore: PackRestore? = null,
+)
+
+/** The appearance choices a theme pack overwrites, kept so the user can go back. */
+@Serializable
+data class PackRestore(
+    val background: Background = Background.GRADIENT,
+    val font: AppFont = AppFont.SYSTEM,
+    val accentOverride: Long? = null,
+    val clockStyle: ClockStyle = ClockStyle.THIN,
+    val caps: TextCaps = TextCaps.NORMAL,
+    val listWeight: Int = 300,
 )
 
 @Serializable

@@ -1,5 +1,6 @@
 package app.steadfast.launcher.ui.home
 
+import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -56,7 +57,6 @@ import app.steadfast.launcher.model.CardType
 import app.steadfast.launcher.model.LayoutMode
 import app.steadfast.launcher.ui.cards.CardItem
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -327,7 +327,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                 repeat(pageCount) { i ->
                     val on = pagerState.currentPage == i
                     Box(
-                        Modifier.size(width = if (on) 18.dp else 7.dp, height = 7.dp).clip(RoundedCornerShape(4.dp))
+                        Modifier.size(width = if (on) 18.dp else 7.dp, height = 7.dp).clip(LocalLook.current.bar(4.dp))
                             .background(if (on) p.accent else p.text.copy(alpha = 0.25f))
                             .pressable(pressedScale = 0.9f) { scope.launch { pagerState.animateScrollToPage(i) } },
                     )
@@ -427,7 +427,7 @@ private fun RenameSheet(original: String, current: String, onSave: (String) -> U
         textStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.steadfast.launcher.ui.theme.LocalAppFont.current, color = p.text, fontSize = 20.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSave(text) }),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(p.text.copy(alpha = 0.07f))
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(LocalLook.current.shape(16.dp)).background(p.text.copy(alpha = 0.07f))
             .padding(horizontal = 16.dp, vertical = 14.dp).focusRequester(focus),
     )
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -484,7 +484,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
         val p = LocalPalette.current
         Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp), horizontalArrangement = home.align.arrangement()) {
             Text(
-                "settings", color = p.textDim.copy(alpha = 0.7f), fontSize = 14.sp, letterSpacing = 1.sp,
+                if (LocalLook.current.cyber) "/// SETTINGS_" else "settings",
+                color = if (LocalLook.current.cyber) LocalLook.current.cyan.copy(alpha = 0.85f) else p.textDim.copy(alpha = 0.7f),
+                fontSize = 14.sp, letterSpacing = if (LocalLook.current.cyber) 2.sp else 1.sp,
                 modifier = Modifier.pressable(onClick = { vm.push(Route.SETTINGS) }).padding(vertical = 14.dp),
             )
         }
@@ -522,7 +524,7 @@ private fun ProfileChips(settings: Settings, arrangement: Arrangement.Horizontal
             Text(
                 prof.name, color = if (on) p.onAccent else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(LocalLook.current.pill)
                     .background(if (on) p.accent else p.text.copy(alpha = 0.08f))
                     .pressable(pressedScale = 0.95f) { onSelect(prof.id) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -536,7 +538,7 @@ private fun FocusNote(hidden: Int, arrangement: Arrangement.Horizontal, onClick:
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 6.dp), horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.clip(RoundedCornerShape(50)).pressable(pressedScale = 0.96f, onClick = onClick).padding(vertical = 6.dp),
+            Modifier.clip(LocalLook.current.pill).pressable(pressedScale = 0.96f, onClick = onClick).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SIcon(SIcons.Moon, p.accent, size = 16.dp)

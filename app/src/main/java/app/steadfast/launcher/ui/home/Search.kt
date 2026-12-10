@@ -1,5 +1,7 @@
 package app.steadfast.launcher.ui.home
 
+import app.steadfast.launcher.ui.theme.pageBackground
+import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -69,13 +70,13 @@ fun SearchOverlay(vm: AppViewModel, settings: Settings, homeApps: List<AppRef>, 
     Column(
         Modifier
             .fillMaxSize()
-            .background(if (p.glass) Color(0xF2101015) else p.bg)
+            .pageBackground(p, Color(0xF2101015))
             .statusBarsPadding()
             .imePadding(),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
-                .clip(RoundedCornerShape(50)).background(p.text.copy(alpha = 0.08f))
+                .clip(LocalLook.current.pill).background(p.text.copy(alpha = 0.08f))
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

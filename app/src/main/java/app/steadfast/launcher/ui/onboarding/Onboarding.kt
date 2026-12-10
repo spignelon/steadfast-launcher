@@ -1,5 +1,7 @@
 package app.steadfast.launcher.ui.onboarding
 
+import app.steadfast.launcher.ui.theme.pageBackground
+import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -60,14 +62,14 @@ fun Onboarding(vm: AppViewModel) {
     BackHandler(enabled = step > 0) { step = if (step == 4 && !counted) 2 else step - 1 }
 
     Column(
-        Modifier.fillMaxSize().background(if (p.glass) Color(0xFF101015) else p.bg).statusBarsPadding().navigationBarsPadding(),
+        Modifier.fillMaxSize().pageBackground(p).statusBarsPadding().navigationBarsPadding(),
     ) {
         // progress dots
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.Center) {
             repeat(STEPS) { i ->
                 Box(
                     Modifier.padding(horizontal = 4.dp).width(if (i == minOf(step, STEPS - 1)) 22.dp else 8.dp).height(8.dp)
-                        .background(if (i <= minOf(step, STEPS - 1)) p.accent else p.text.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                        .background(if (i <= minOf(step, STEPS - 1)) p.accent else p.text.copy(alpha = 0.18f), LocalLook.current.bar(4.dp)),
                 )
             }
         }

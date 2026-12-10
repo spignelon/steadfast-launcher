@@ -1,5 +1,6 @@
 package app.steadfast.launcher.ui.settings
 
+import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,7 +70,7 @@ fun AppPicker(
     val pendingByKey = remember(pending) { pending.associateBy { it.app.key } }
     val now = if (vm != null && pending.isNotEmpty()) rememberStampNow(vm, 1000).value else null
     var expanded by remember { mutableStateOf<String?>(null) }
-    val counterColor by animateColorAsState(if (flashLimit) Color(0xFFFF6B6B) else p.accent, label = "counter")
+    val counterColor by animateColorAsState(if (flashLimit) LocalLook.current.danger else p.accent, label = "counter")
 
     Column(modifier) {
         Row(
@@ -79,7 +78,7 @@ fun AppPicker(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.weight(1f).clip(LocalLook.current.pill).background(p.text.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SIcon(SIcons.Search, tint = p.textDim, size = 20.dp)
@@ -94,7 +93,7 @@ fun AppPicker(
             )
         }
         if (flashLimit) Text(
-            "Your home is full. Remove an app first.", color = Color(0xFFFF6B6B), fontSize = 13.sp,
+            "Your home is full. Remove an app first.", color = LocalLook.current.danger, fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
         )
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomPadding)) {
@@ -120,9 +119,9 @@ fun AppPicker(
                             if (waiting != null && now != null) Text(pendingStatus(waiting, now), color = p.textDim, fontSize = 12.sp, maxLines = 1)
                         }
                         Box(
-                            Modifier.size(26.dp).clip(CircleShape)
+                            Modifier.size(26.dp).clip(LocalLook.current.round)
                                 .background(if (on) p.accent else Color.Transparent)
-                                .border(1.5.dp, if (on || waiting != null) p.accent else p.text.copy(alpha = 0.25f), CircleShape),
+                                .border(1.5.dp, if (on || waiting != null) p.accent else p.text.copy(alpha = 0.25f), LocalLook.current.round),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (on) SIcon(SIcons.Check, tint = p.onAccent, size = 16.dp, strokeWidth = 2.6f)

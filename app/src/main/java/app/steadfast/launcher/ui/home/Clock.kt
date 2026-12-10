@@ -38,6 +38,17 @@ import app.steadfast.launcher.model.HAlign
 import app.steadfast.launcher.model.HomeSettings
 import app.steadfast.launcher.ui.components.pressable
 import app.steadfast.launcher.ui.theme.LocalPalette
+import app.steadfast.launcher.ui.theme.LocalLook
+import app.steadfast.launcher.ui.theme.Fonts
+import app.steadfast.launcher.ui.theme.rememberAnimationsOn
+import app.steadfast.launcher.ui.components.GlitchText
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -168,6 +179,7 @@ fun ClockHeader(
                         )
                     }
                 }
+                ClockStyle.CYBER -> CyberClock("$hNoPad:$mm", ss, ampm, now.minute, home.showSeconds, align)
                 ClockStyle.MONO -> Text(
                     "$hNoPad:$mm" + (if (home.showSeconds) ":$ss" else "") + (if (ampm.isNotEmpty()) " $ampm" else ""),
                     color = p.text, fontSize = 52.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Light, maxLines = 1,
@@ -175,13 +187,50 @@ fun ClockHeader(
             }
         }
         if (home.showDate) {
-            val date = now.format(DateTimeFormatter.ofPattern(if (home.clockStyle == ClockStyle.MONO) "EEE d MMM yyyy" else "EEEE, d MMMM", locale))
+            val cyber = home.clockStyle == ClockStyle.CYBER
+            val date = now.format(DateTimeFormatter.ofPattern(
+                when (home.clockStyle) { ClockStyle.MONO -> "EEE d MMM yyyy"; ClockStyle.CYBER -> "EEE · dd.MM.yyyy"; else -> "EEEE, d MMMM" }, locale))
             Text(
                 if (home.clockStyle == ClockStyle.MONO) date.lowercase() else date.uppercase(),
-                color = if (home.clockStyle == ClockStyle.BOLD_STACK) p.textDim else p.accent,
-                fontSize = 14.sp, letterSpacing = 2.2.sp, fontWeight = FontWeight.Medium,
+                color = if (cyber) LocalLook.current.cyan else if (home.clockStyle == ClockStyle.BOLD_STACK) p.textDim else p.accent,
+                fontFamily = if (cyber) Fonts.hud() else null,
+                fontSize = if (cyber) 16.sp else 14.sp, letterSpacing = 2.2.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 6.dp).pressable(pressedScale = 0.97f, onClick = onDateClick),
             )
+        }
+    }
+}
+
+/**
+ * The Cyberpunk clock: a code label, the time in big yellow with a colour-split edge, and a bar of
+ * segments that fills through the hour. It twitches for 0.3 s when it appears and each minute, unless the
+ * system has animations turned off.
+ */
+@Composable
+private fun CyberClock(time: String, seconds: String, ampm: String, minute: Int, showSeconds: Boolean, align: HAlign) {
+    val p = LocalPalette.current
+    val look = LocalLook.current
+    val jitter = remember { Animatable(0f) }
+    val animate = rememberAnimationsOn()
+    LaunchedEffect(time) {
+        if (animate) {
+            jitter.snapTo(1f)
+            jitter.animateTo(0f, tween(300))
+        }
+    }
+    val hud = Fonts.hud()
+    Column(horizontalAlignment = align.horizontal()) {
+        Text("/// SYS.TIME_", color = look.cyan, fontFamily = hud, fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.Bottom) {
+            GlitchText(time, p.accent, 104.sp, fontFamily = hud, letterSpacing = (-1).sp, jitter = jitter.value)
+            val tail = listOfNotNull(if (showSeconds) seconds else null, ampm.ifEmpty { null }).joinToString(" ")
+            if (tail.isNotEmpty()) Text(tail, color = p.textDim, fontFamily = hud, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp, bottom = 22.dp))
+        }
+        val lit = minute * 20 / 60 + 1
+        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (i in 0 until 20) {
+                Box(Modifier.width(9.dp).height(4.dp).background(if (i < lit) p.accent else p.text.copy(alpha = 0.14f)))
+            }
         }
     }
 }

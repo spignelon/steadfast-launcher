@@ -62,12 +62,13 @@ fun SIcon(
     /** Spoken by screen readers. Leave null when the icon sits next to text that already says it. */
     description: String? = null,
 ) {
+    val cyber = LocalLook.current.cyber
     val parsed = remember(path) { PathParser().parsePathString(path).toPath() }
     val a11y = if (description != null) modifier.semantics { contentDescription = description } else modifier
     Canvas(a11y.size(size)) {
         val scale = this.size.minDimension / 24f
         withTransform({ scale(scale, scale, pivot = Offset.Zero) }) {
-            drawPath(parsed, tint, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(parsed, tint, style = Stroke(width = strokeWidth, cap = if (cyber) StrokeCap.Square else StrokeCap.Round, join = if (cyber) StrokeJoin.Miter else StrokeJoin.Round))
         }
     }
 }

@@ -1,5 +1,8 @@
 package app.steadfast.launcher.ui.pause
 
+import app.steadfast.launcher.ui.theme.pageBackground
+import app.steadfast.launcher.ui.theme.LocalLook
+import app.steadfast.launcher.ui.components.GlitchText
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -69,7 +72,7 @@ fun MindfulPause(label: String, seconds: Int, onOpen: () -> Unit, onCancel: () -
     Box(
         Modifier
             .fillMaxSize()
-            .background(if (p.glass) Color(0xF2101015) else p.bg)
+            .pageBackground(p, Color(0xF2101015))
             // Swallow touches so nothing underneath can be tapped during the pause.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .statusBarsPadding()
@@ -80,23 +83,52 @@ fun MindfulPause(label: String, seconds: Int, onOpen: () -> Unit, onCancel: () -
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("Do you need to open", color = p.textDim, fontSize = 16.sp)
-            Text(label, color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+            val look = LocalLook.current
+            if (look.cyber) {
+                Text("/// PAUSE.PROTOCOL_", color = look.cyan, fontSize = 14.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Medium)
+                GlitchText(label.uppercase(), p.accent, 36.sp, Modifier.padding(top = 6.dp), letterSpacing = 1.sp)
+                Text("DO YOU NEED TO OPEN IT?", color = p.textDim, fontSize = 14.sp, letterSpacing = 2.sp, modifier = Modifier.padding(top = 4.dp))
+            } else {
+                Text("Do you need to open", color = p.textDim, fontSize = 16.sp)
+                Text(label, color = p.text, fontSize = 34.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+            }
             Spacer(Modifier.height(48.dp))
 
             Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale }) {
-                    drawCircle(p.accent.copy(alpha = 0.10f))
-                    drawCircle(p.accent.copy(alpha = 0.22f), radius = size.minDimension * 0.40f)
-                    drawCircle(p.accent.copy(alpha = 0.55f), radius = size.minDimension * 0.22f)
+                    if (look.cyber) {
+                        // Three octagon rings (yellow, cyan, pink) that swell and shrink with the breath.
+                        fun octagon(r: Float): androidx.compose.ui.graphics.Path = androidx.compose.ui.graphics.Path().apply {
+                            for (i in 0 until 8) {
+                                val a = Math.toRadians(22.5 + i * 45.0)
+                                val x = center.x + (r * kotlin.math.cos(a)).toFloat()
+                                val y = center.y + (r * kotlin.math.sin(a)).toFloat()
+                                if (i == 0) moveTo(x, y) else lineTo(x, y)
+                            }
+                            close()
+                        }
+                        val r = size.minDimension / 2f
+                        val line = 2.dp.toPx()
+                        drawPath(octagon(r), p.accent.copy(alpha = 0.10f))
+                        drawPath(octagon(r), p.accent, style = androidx.compose.ui.graphics.drawscope.Stroke(line))
+                        drawPath(octagon(r * 0.72f), look.cyan.copy(alpha = 0.9f), style = androidx.compose.ui.graphics.drawscope.Stroke(line))
+                        drawPath(octagon(r * 0.44f), look.magenta.copy(alpha = 0.35f))
+                        drawPath(octagon(r * 0.44f), look.magenta, style = androidx.compose.ui.graphics.drawscope.Stroke(line))
+                    } else {
+                        drawCircle(p.accent.copy(alpha = 0.10f))
+                        drawCircle(p.accent.copy(alpha = 0.22f), radius = size.minDimension * 0.40f)
+                        drawCircle(p.accent.copy(alpha = 0.55f), radius = size.minDimension * 0.22f)
+                    }
                 }
                 if (done) SIcon(SIcons.Check, p.text, size = 44.dp, strokeWidth = 1.6f)
+                else if (look.cyber) GlitchText(left.toString(), p.text, 64.sp)
                 else Text(left.toString(), color = p.text, fontSize = 56.sp, fontWeight = FontWeight.ExtraLight)
             }
             Spacer(Modifier.height(20.dp))
             Text(
-                if (done) "Still want it?" else if (inhale) "Breathe in" else "Breathe out",
-                color = p.textDim, fontSize = 16.sp, letterSpacing = 1.sp,
+                if (look.cyber) (if (done) "/// STILL WANT IT?_" else if (inhale) "/// BREATHE IN_" else "/// BREATHE OUT_")
+                else if (done) "Still want it?" else if (inhale) "Breathe in" else "Breathe out",
+                color = if (look.cyber) look.cyan else p.textDim, fontSize = 16.sp, letterSpacing = if (look.cyber) 2.sp else 1.sp,
             )
         }
         Column(

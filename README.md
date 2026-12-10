@@ -66,10 +66,11 @@ Search only finds apps already on your home screen, and a backup restore can't b
 - Show them as one scrolling page or as swipeable tabs
 
 **Looks**
-- 10 themes: Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, plus a custom accent
-- 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
-- 5 clock styles: thin, bold stack, mono, analog and words
-- Backgrounds: solid, gradient, slowly drifting gradient, system wallpaper, or your own picture with blur and dim
+- 11 themes: Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass, Material You and **Cyberpunk**, plus a custom accent
+- **Cyberpunk** is a full look inspired by neon-noir sci-fi HUDs: black and signal yellow with cyan, cut-corner panels, a neon-grid background, a HUD clock and a glitch-edged mindful pause. Picking it asks whether to also switch the background, font, accent and clock, and you can put your old look back. (An independent design, not affiliated with or endorsed by any game or studio.)
+- 6 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat, Rajdhani) or your own TTF/OTF
+- 6 clock styles: thin, bold stack, mono, analog, words and HUD
+- Backgrounds: solid, gradient, slowly drifting gradient, neon grid, system wallpaper, or your own picture with blur and dim
 - Works with ADW/Nova-style icon packs
 
 **Your data**
