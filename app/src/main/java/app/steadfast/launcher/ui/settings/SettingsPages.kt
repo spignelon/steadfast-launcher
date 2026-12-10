@@ -103,6 +103,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
     PageScaffold("Settings", onBack = { vm.pop() }) {
         SectionLabel("Home")
         SettingRow("Home apps", s.profile.countLabel(), onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Arrange home apps", "Drag to change the order", onClick = { vm.push(Route.ARRANGE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("App limit", if (s.profile.unlimited) "No limit set" else "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Gestures", "Swipes, double tap, lock screen", onClick = { vm.push(Route.GESTURES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
@@ -140,10 +141,10 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
 }
 
 @Composable
-fun HomeAppsPage(vm: AppViewModel, s: Settings) {
+fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false) {
     val p = LocalPalette.current
     val installed by vm.installed.collectAsStateWithLifecycle()
-    var arrange by remember { mutableStateOf(false) }
+    var arrange by remember { mutableStateOf(startArranging) }
     PageScaffold("Home apps", onBack = { vm.pop() }, scroll = false) {
         ChoiceChips(listOf(false to "Choose", true to "Arrange"), arrange, { arrange = it })
         if (!arrange) {
@@ -159,17 +160,11 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings) {
                 modifier = Modifier.weight(1f), vm = vm, pending = waiting, pendingCount = waiting.size,
             )
         } else {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                s.profile.apps.forEachIndexed { i, ref ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(ref.label, color = p.text, fontSize = 18.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, -1) }, size = 40.dp, description = "Move ${ref.label} up", modifier = Modifier.graphicsLayer { rotationZ = 180f })
-                        Spacer(Modifier.width(8.dp))
-                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, 1) }, size = 40.dp, description = "Move ${ref.label} down")
-                    }
-                }
-                if (s.profile.apps.isEmpty()) Text("No apps chosen yet.", color = p.textDim, modifier = Modifier.padding(24.dp))
-            }
+            Text(
+                "Press the handle on the right and drag an app to where you want it. This is the order on your home screen.",
+                color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+            )
+            ArrangeList(s.profile.apps, onMove = { from, to -> vm.moveHomeApp(from, to - from) }, modifier = Modifier.weight(1f))
         }
     }
 }

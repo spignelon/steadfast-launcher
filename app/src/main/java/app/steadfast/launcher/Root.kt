@@ -99,6 +99,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                     when (route) {
                         Route.SETTINGS -> SettingsHome(vm, s)
                         Route.PICKER -> HomeAppsPage(vm, s)
+                        Route.ARRANGE -> HomeAppsPage(vm, s, startArranging = true)
                         Route.LIMIT -> LimitPage(vm, s)
                         Route.APPEARANCE -> AppearancePage(vm, s)
                         Route.CARDS -> CardsPage(vm, s)

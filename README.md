@@ -21,6 +21,7 @@ Available now:
 - Single-screen home with a large clock and date; tap the clock for alarms, tap the date for your calendar app
 - Configurable app limit (or no count at all) with a 7-day raise lock, plus an emergency unlock that makes you wait 10 minutes
 - **10-day delay for anything that adds access**: a new home app, or a new app behind the clock, calendar, weather or a gesture, waits 7 days, then you confirm, then it waits 3 more. You can cancel any time, or start the 7 days over. Removing an app is instant
+- **Arrange home apps** by dragging them into the order you want (Settings > Arrange home apps)
 - Phone, search and camera in a bottom bar, and a one-tap **focus mode** that hides apps you marked as distracting
 - Fuzzy search over the apps on your home screen only. It is not a way to reach apps you haven't chosen
 - 10 themes (Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass, Material You), custom accent, three clock styles, adjustable app-list typography

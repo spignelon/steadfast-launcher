@@ -46,6 +46,7 @@ object SIcons {
     const val Reset = "M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"
     const val Flag = "M5 5v16 M5 5h10l-1.5 4l1.5 4h-10"
     const val Skip = "M5 4v16l10 -8z M19 5v14"
+    const val Drag = "M5 8h14 M5 12h14 M5 16h14"
     const val Contacts = "M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0 M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"
     const val Message = "M8 9h8 M8 13h6 M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"
     const val Calendar = "M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16"
