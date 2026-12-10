@@ -1,6 +1,8 @@
 # Steadfast Launcher
 
-A calm, minimalist Android launcher for the apps you actually need. Built from scratch in Kotlin and Jetpack Compose. No ads, no trackers, no accounts.
+**A minimalist Android launcher that holds you to the apps you chose.**
+
+Most "minimal" launchers hide your apps until you give in and add one back. Steadfast makes the choice stick: new apps take 10 days to arrive, so a bad moment can't talk you into a new distraction. No ads, no trackers, no accounts.
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="23%" alt="Home screen">
@@ -9,50 +11,84 @@ A calm, minimalist Android launcher for the apps you actually need. Built from s
   <img src="docs/screenshots/appearance.png" width="23%" alt="Themes and backgrounds">
 </p>
 
-> Status: v1.1. Every feature below is built, tested on Android 8.0 and Android 16 emulators, and released as a signed APK on the Releases page.
+<p align="center">
+  Kotlin · Jetpack Compose · Android 8.0+ · about 1.8 MB · no Google Play Services
+</p>
 
-## Idea
+## How it works
 
-Most minimalist launchers cap your home screen at a fixed number of apps. Steadfast lets *you* choose the number (3–30), or just pick the apps you want with no count, then holds you to it: **adding an app takes 7 days, then 3 more once you confirm**, and raising the limit is locked for 7 days. Removing things is always instant. An office worker might want Teams, Outlook and a few personal apps; a trader might want something else. The limit is yours, and the friction is deliberate.
+On setup you either pick a **number** of apps (3 to 30) or **just pick the apps you want** with no count. After that, the launcher shows those apps and nothing else.
+
+| You want to… | What happens |
+| --- | --- |
+| **Remove** an app, or go back to a system default | Instant |
+| **Add** an app to home | Waits **7 days**, you **confirm**, then it waits **3 more** |
+| **Change** the clock, calendar, weather or a gesture app | Same 7 + 3 days, so Instagram can't become your "calendar" |
+| **Raise** the app limit | Locked for 7 days (an emergency unlock makes you wait 10 minutes) |
+| Change your mind while waiting | **Cancel** any time, or **start over** during the first 7 days |
+
+Search only finds apps already on your home screen, and a backup restore can't be used to sneak apps in: anything it would add becomes a normal waiting request.
 
 ## Features
 
-Available now:
-- Single-screen home with a large clock and date; tap the clock for alarms, tap the date for your calendar app
-- Configurable app limit (or no count at all) with a 7-day raise lock, plus an emergency unlock that makes you wait 10 minutes
-- **10-day delay for anything that adds access**: a new home app, or a new app behind the clock, calendar, weather or a gesture, waits 7 days, then you confirm, then it waits 3 more. You can cancel any time, or start the 7 days over. Removing an app is instant
-- **Arrange home apps** by dragging them into the order you want (Settings > Arrange home apps)
-- Phone, search and camera in a bottom bar, and a one-tap **focus mode** that hides apps you marked as distracting
-- Fuzzy search over the apps on your home screen only. It is not a way to reach apps you haven't chosen
-- 10 themes (Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass, Material You), custom accent, three clock styles, adjustable app-list typography
-- Collapsible **Tasks** (swipe to complete or delete with Undo, due dates) and **Notes** (pin, share, export as Markdown or text), as one scrolling page or as swipeable tabs
-- **Stopwatch** with laps, **countdown timer**, and **Pomodoro** (25/5, 50/10, 90/20 or custom) that keep running and alert you even when the app is closed
-- **Profiles** (Work, Personal, Trading and more), each with its own apps, limit and hidden-in-focus list. Switch from chips on the home screen, or set a day-and-time schedule that switches for you
-- **Mindful pause**: a 5, 10 or 30 second breathing countdown before chosen apps open. Set it per app, with "Not now" always available
-- **Focus mode** with a per-profile hidden-apps list and a status line on the home screen; rename any app from its long-press menu
-- **Weather and air quality** under the clock, from Open-Meteo (no account or key). Tap it to open your weather app (chosen in settings, or found automatically); touch and hold refreshes. Pick a city or use one-shot approximate location. °C/°F and US/European AQI. Tap the line to open your weather app (chosen in settings, or found automatically); touch and hold refreshes
-- **Choose your clock and calendar apps**: the clock opens the app you pick, and so does the date
-- **Looks**: ten themes (including Material You and a frosted Glass), five bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) plus your own TTF/OTF, five clock styles (thin, bold stack, mono, analog, words), and backgrounds: solid, gradient, slowly drifting gradient, system wallpaper, or your own picture with blur and dim
-- **Gestures**: swipe right opens a quick panel (Steadfast settings, contacts, phone, messages) and swipe left opens the camera. Double tap and swipes up/down are off until you set them, and every gesture can open search, notifications, lock the screen, settings, or an app (delayed like any new app). Touch and hold always opens settings
-- **Icon packs**: works with ADW/Nova-style icon packs
-- **Backup and restore** to one readable JSON file (settings, tasks and notes) using the system file picker. Restoring can't be used to get around the limit lock or the 10-day delay (apps a backup would add are queued as new requests), and you can restore straight from the welcome screen on a new phone
-- **Accessible**: labelled controls for TalkBack, custom actions on tasks (the swipe gestures aren't required), scales cleanly with large system text
-- Small and quick: the release APK is about 1.8 MB, with no Google Play Services, analytics or ad libraries
-- Works on Android 8.0+ and targets Android 16; no broad `QUERY_ALL_PACKAGES` permission
+**Home**
+- A large clock and date. Tap the clock for alarms and the date for your calendar, or pick other apps (after the delay)
+- Phone, search and camera in a bottom bar, and a one-tap **focus mode** that hides the apps you marked as distracting
+- **Arrange** your apps by dragging them into order (Settings > Arrange home apps)
+- **Profiles** such as Work, Personal or Trading, each with its own apps, limit and focus list. Switch with chips on the home screen, or by a day-and-time schedule
+- **Mindful pause**: an optional 5, 10 or 30 second breathing countdown before chosen apps open
+- Rename any app from its long-press menu
+
+**Gestures**
+- Swipe right: a quick panel with Steadfast settings, contacts, phone and messages
+- Swipe left: the camera
+- Double tap and swipe up/down are off until you set them. Each gesture can open search, notifications, the lock screen, settings or an app
+- Touch and hold an empty spot always opens settings
+
+**Weather**
+- Temperature and air quality under the clock from [Open-Meteo](https://open-meteo.com/) (no account or key). Pick a city or use one-shot approximate location, in °C or °F with US or European AQI
+- Tap the line to open your weather app (chosen in settings, or found automatically). Touch and hold refreshes
+
+**Tasks, notes and timers**
+- **Tasks** with due dates, swipe to complete or delete, and Undo
+- **Notes** you can pin, share, or export as Markdown or text
+- **Stopwatch** with laps, a **countdown timer**, and **Pomodoro** (25/5, 50/10, 90/20 or custom) that keep running and alert you when the app is closed
+- Show them as one scrolling page or as swipeable tabs
+
+**Looks**
+- 10 themes: Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, plus a custom accent
+- 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
+- 5 clock styles: thin, bold stack, mono, analog and words
+- Backgrounds: solid, gradient, slowly drifting gradient, system wallpaper, or your own picture with blur and dim
+- Works with ADW/Nova-style icon packs
+
+**Your data**
+- **Backup and restore** to one readable JSON file (settings, tasks and notes) with the system file picker. You can restore from the welcome screen on a new phone
+- **Accessible**: labelled controls for TalkBack, custom actions where gestures are used, and layouts that scale with large system text
+
+## Install
+
+Download the signed APK from the [Releases](../../releases) page, open it on your phone, and set Steadfast as your default home app when it asks. Requires Android 8.0 or newer.
 
 ## Privacy
 
-Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to [Open-Meteo](https://open-meteo.com/). There are no accounts, ads or analytics. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time.
+Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to Open-Meteo. There are no accounts, ads or analytics, and the app doesn't need the broad `QUERY_ALL_PACKAGES` permission. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time.
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Build
 
-Requirements: JDK 17, Android SDK (platform 37.1, build-tools 36+).
+You need JDK 17 and the Android SDK (platform 37.1, build-tools 36 or newer).
 
 ```bash
-./gradlew assembleDebug
-./gradlew testDebugUnitTest lintDebug
+./gradlew assembleDebug                  # debug APK
+./gradlew testDebugUnitTest lintDebug    # tests and lint
 ```
+
+## Contributing
+
+Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. Contributions are accepted under the [CLA](CLA.md).
 
 ## License
 
-[PolyForm Shield License 1.0.0](LICENSE.md). This is a *source-available* license, not an OSI open-source license. In short: you may read, use, modify and contribute to the code, but you may not use it to offer a product that competes with Steadfast Launcher. Contributions are accepted under the [CLA](CLA.md). Read [LICENSE.md](LICENSE.md) for the binding text.
+[PolyForm Shield License 1.0.0](LICENSE.md). This is a *source-available* license, not an OSI open-source license. In short: you may read, use, modify and contribute to the code, but you may not use it to offer a product that competes with Steadfast Launcher. [LICENSE.md](LICENSE.md) has the binding text.
