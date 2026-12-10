@@ -1,10 +1,10 @@
 # Steadfast Launcher
 
-**A minimalist Android launcher that holds you to the apps you chose.**
+**A minimalist Android launcher built for focus.**
 
 [Website](https://steadfast.ujjawalsaini.com) · [Download](../../releases/latest) · [Privacy](https://steadfast.ujjawalsaini.com/privacy)
 
-Most "minimal" launchers hide your apps until you give in and add one back. Steadfast makes the choice stick: new apps take 10 days to arrive, so a bad moment can't talk you into a new distraction. No ads, no trackers, no accounts.
+Steadfast shows only the apps you choose, puts a **mindful breathing pause** in front of the ones that pull you in, and hides your distractions with a one-tap **focus mode**. Tasks, notes, a timer and Pomodoro live on the home screen, so you rarely need to open anything else. No ads, no trackers, no accounts.
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="23%" alt="Home screen">
@@ -17,7 +17,13 @@ Most "minimal" launchers hide your apps until you give in and add one back. Stea
   Kotlin · Jetpack Compose · Android 8.0+ · about 1.8 MB · no Google Play Services
 </p>
 
-## How it works
+## Mindful pause
+
+Long-press an app on your home screen and pick a 5, 10 or 30 second pause. From then on, opening it shows a slow breathing circle and a countdown. The app can only be opened once the countdown ends, and **Not now** is always one tap away.
+
+## Staying on track
+
+To keep your home screen the way you chose it, changes that add access are slowed down, while removing is instant.
 
 On setup you either pick a **number** of apps (3 to 30) or **just pick the apps you want** with no count. After that, the launcher shows those apps and nothing else.
 
