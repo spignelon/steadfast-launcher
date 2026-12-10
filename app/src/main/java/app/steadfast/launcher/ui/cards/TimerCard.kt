@@ -110,7 +110,8 @@ fun TimerCard(vm: AppViewModel, expanded: Boolean, collapsible: Boolean, onToggl
             listOf(TimerMode.STOPWATCH to "Stopwatch", TimerMode.TIMER to "Timer", TimerMode.POMODORO to "Pomodoro"),
             st.mode, { m -> vm.timerEdit { s, _ -> s.copy(mode = m) } }, horizontalPadding = 0.dp,
         )
-        if (anyRunning && !exactOk) {
+        // The stopwatch never rings, so only a running timer or Pomodoro needs the exact-alarm offer.
+        if ((st.cdRunning || st.pomoRunning) && !exactOk) {
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Alerts may be a few minutes late.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -131,7 +132,7 @@ fun TimerCard(vm: AppViewModel, expanded: Boolean, collapsible: Boolean, onToggl
                 Ring(progress = null, text = TimerEngine.format(elapsed, showCentis = true), caption = if (st.swRunning) "running" else if (elapsed > 0) "paused" else "ready")
                 Controls(
                     left = { CircleIconButton(SIcons.Reset, onClick = { vm.timerEdit { s, _ -> TimerEngine.swReset(s) } }, size = 56.dp) },
-                    main = { PlayPause(st.swRunning) { ensureNotifications(); vm.timerEdit { s, t -> if (s.swRunning) TimerEngine.swPause(s, t) else TimerEngine.swStart(s, t) } } },
+                    main = { PlayPause(st.swRunning) { vm.timerEdit { s, t -> if (s.swRunning) TimerEngine.swPause(s, t) else TimerEngine.swStart(s, t) } } },
                     right = { CircleIconButton(SIcons.Flag, onClick = { vm.timerEdit { s, t -> TimerEngine.swLap(s, t) } }, size = 56.dp) },
                 )
                 st.laps.withIndex().toList().takeLast(5).reversed().forEach { (i, total) ->
