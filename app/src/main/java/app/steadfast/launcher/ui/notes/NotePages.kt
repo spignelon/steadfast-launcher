@@ -109,11 +109,11 @@ fun NoteEditor(vm: AppViewModel) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(if (p.glass) Color(0xFF101015) else p.bg).statusBarsPadding().imePadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).pressable(onClick = ::close), contentAlignment = Alignment.Center) { SIcon(SIcons.Back, p.text, size = 26.dp) }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable(onClick = ::close), contentAlignment = Alignment.Center) { SIcon(SIcons.Back, p.text, size = 26.dp, description = "Back") }
                 Box(Modifier.weight(1f))
-                Box(Modifier.size(48.dp).clip(CircleShape).pressable { vm.togglePin(id) }, contentAlignment = Alignment.Center) { SIcon(SIcons.Pin, if (note.pinned) p.accent else p.textDim, size = 22.dp) }
-                Box(Modifier.size(48.dp).clip(CircleShape).pressable { menu = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Share, p.textDim, size = 22.dp) }
-                Box(Modifier.size(48.dp).clip(CircleShape).pressable { if (current.isBlank) close() else confirmDelete = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 22.dp) }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable { vm.togglePin(id) }, contentAlignment = Alignment.Center) { SIcon(SIcons.Pin, if (note.pinned) p.accent else p.textDim, size = 22.dp, description = if (note.pinned) "Unpin note" else "Pin note") }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable { menu = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Share, p.textDim, size = 22.dp, description = "Share or export") }
+                Box(Modifier.size(48.dp).clip(CircleShape).pressable { if (current.isBlank) close() else confirmDelete = true }, contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 22.dp, description = "Delete note") }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 Box {
@@ -155,7 +155,7 @@ fun NotesListPage(vm: AppViewModel) {
     val shown = remember(notes) { notes.sortedForDisplay() }
     var target by remember { mutableStateOf<Note?>(null) }
     Box(Modifier.fillMaxSize()) {
-        PageScaffold("Notes", onBack = { vm.pop() }, actions = { CircleIconButton(SIcons.Plus, onClick = vm::newNote, size = 44.dp) }) {
+        PageScaffold("Notes", onBack = { vm.pop() }, actions = { CircleIconButton(SIcons.Plus, onClick = vm::newNote, size = 44.dp, description = "New note") }) {
             if (shown.isEmpty()) Text("No notes yet. Tap + to write one.", color = p.textDim, modifier = Modifier.padding(24.dp))
             shown.forEach { n -> Box(Modifier.padding(horizontal = 24.dp)) { NoteRow(n, onClick = { vm.openNote(n.id) }, onLongClick = { target = n }) } }
         }

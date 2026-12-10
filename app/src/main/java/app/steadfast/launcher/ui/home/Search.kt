@@ -96,7 +96,7 @@ fun SearchOverlay(vm: AppViewModel, settings: Settings, installed: List<AppRef>,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
-            Box(Modifier.pressable(onClick = onClose).padding(4.dp)) { SIcon(SIcons.Close, tint = p.textDim, size = 22.dp) }
+            Box(Modifier.pressable(onClick = onClose).padding(4.dp)) { SIcon(SIcons.Close, tint = p.textDim, size = 22.dp, description = "Close search") }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             items(results, key = { it.first.key }) { (ref, label, _) ->

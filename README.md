@@ -2,7 +2,14 @@
 
 A calm, minimalist Android launcher for the apps you actually need. Built from scratch in Kotlin and Jetpack Compose. No ads, no trackers, no accounts.
 
-> Status: early development (v0.5). See the roadmap below.
+<p align="center">
+  <img src="docs/screenshots/home.png" width="23%" alt="Home screen">
+  <img src="docs/screenshots/cards.png" width="23%" alt="Tasks, notes and timer cards">
+  <img src="docs/screenshots/settings.png" width="23%" alt="Settings">
+  <img src="docs/screenshots/appearance.png" width="23%" alt="Themes and backgrounds">
+</p>
+
+> Status: v1.0. Every feature below is built, tested on Android 8.0 and Android 16 emulators, and released as a signed APK on the Releases page.
 
 ## Idea
 
@@ -26,9 +33,14 @@ Available now:
 - **Looks**: ten themes (including Material You and a frosted Glass), five bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) plus your own TTF/OTF, five clock styles (thin, bold stack, mono, analog, words), and backgrounds: solid, gradient, slowly drifting gradient, system wallpaper, or your own picture with blur and dim
 - **Gestures** (all optional): double tap, swipe up, down, left and right can each open search, pull down notifications, lock the screen, open settings, or launch an app. Touch and hold always opens settings
 - **Icon packs**: works with ADW/Nova-style icon packs
+- **Backup and restore** to one readable JSON file (settings, tasks and notes) using the system file picker. Restoring can't be used to get around the 7-day limit lock, and you can restore straight from the welcome screen on a new phone
+- **Accessible**: labelled controls for TalkBack, custom actions on tasks (the swipe gestures aren't required), scales cleanly with large system text
+- Small and quick: the release APK is about 1.8 MB, with no Google Play Services, analytics or ad libraries
 - Works on Android 8.0+ and targets Android 16; no broad `QUERY_ALL_PACKAGES` permission
 
-Planned (see milestones): JSON backup and restore, performance and accessibility polish.
+## Privacy
+
+Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to [Open-Meteo](https://open-meteo.com/). There are no accounts, ads or analytics. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time.
 
 ## Build
 

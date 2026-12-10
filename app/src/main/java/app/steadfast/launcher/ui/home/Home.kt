@@ -182,10 +182,19 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     var actionsFor by remember { mutableStateOf<AppRef?>(null) }
     var renaming by remember { mutableStateOf<AppRef?>(null) }
 
+    // A launcher is never "left open" for typing: drop focus and the keyboard when Home is pressed or we stop.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+    }
     LaunchedEffect(Unit) {
         vm.homePressed.collect {
             searchOpen = false
             actionsFor = null
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
             listState.animateScrollToItem(0)
             if (pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
         }
@@ -321,7 +330,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
         ) {
             CircleIconButton(SIcons.Phone, onClick = { start(Intent(Intent.ACTION_DIAL)) })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircleIconButton(SIcons.Moon, onClick = { vm.toggleFocus() }, active = settings.focusMode)
+                CircleIconButton(SIcons.Moon, onClick = { vm.toggleFocus() }, active = settings.focusMode, description = if (settings.focusMode) "Focus mode, on" else "Focus mode, off")
                 CircleIconButton(SIcons.Search, onClick = { searchOpen = true })
             }
             CircleIconButton(SIcons.Camera, onClick = { start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) })

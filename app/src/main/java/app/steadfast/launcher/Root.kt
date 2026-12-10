@@ -44,6 +44,8 @@ import app.steadfast.launcher.ui.settings.FocusSettingsPage
 import app.steadfast.launcher.ui.settings.WeatherPage
 import app.steadfast.launcher.ui.settings.AppChooserPage
 import app.steadfast.launcher.ui.settings.GesturesPage
+import app.steadfast.launcher.ui.settings.BackupPage
+import app.steadfast.launcher.ui.settings.RestoreSheet
 import app.steadfast.launcher.ui.pause.MindfulPause
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SteadfastTheme
@@ -110,6 +112,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.WEATHER -> WeatherPage(vm, s)
                         Route.CHOOSE_APP -> AppChooserPage(vm, s)
                         Route.GESTURES -> GesturesPage(vm, s)
+                        Route.BACKUP -> BackupPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
                 }
@@ -121,6 +124,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                     } else Box(Modifier.fillMaxSize())
                 }
             }
+            RestoreSheet(vm)
         }
     }
 }

@@ -1,0 +1,4 @@
+# Baseline profile for Steadfast's own code. Compose, AndroidX and kotlinx ship their own profiles,
+# which AGP merges in, so only the app package is listed here.
+HSPLapp/steadfast/launcher/**->**(**)**
+Lapp/steadfast/launcher/**;

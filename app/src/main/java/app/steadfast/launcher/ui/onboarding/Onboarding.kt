@@ -54,6 +54,7 @@ fun Onboarding(vm: AppViewModel) {
     var limit by remember { mutableIntStateOf(8) }
     var picked by remember { mutableStateOf(listOf<AppRef>()) }
     val default = rememberDefaultLauncher()
+    val restore = app.steadfast.launcher.ui.settings.rememberRestorePicker(vm)
     BackHandler(enabled = step > 0) { step-- }
 
     Column(
@@ -79,6 +80,8 @@ fun Onboarding(vm: AppViewModel) {
             when (s) {
                 0 -> Page("Steadfast", "A calm home screen for the apps you actually need. Nothing else.") {
                     PillButton("Get started", onClick = { step = 1 })
+                    Spacer(Modifier.height(12.dp))
+                    PillButton("Restore from a backup", onClick = restore, filled = false)
                 }
                 1 -> Page(
                     "Make it your home",

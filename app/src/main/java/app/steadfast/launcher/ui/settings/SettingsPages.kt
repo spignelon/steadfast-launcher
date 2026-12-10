@@ -103,6 +103,8 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
             "Default launcher", if (default.isDefault) "Steadfast is your home app" else "Not set. Tap to choose Steadfast",
             onClick = if (default.isDefault) null else default.request,
         )
+        SectionLabel("Your data")
+        SettingRow("Backup and restore", "Save or load settings, tasks and notes", onClick = { vm.push(Route.BACKUP) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SectionLabel("About")
         SettingRow("About Steadfast", onClick = { vm.push(Route.ABOUT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
     }
@@ -122,9 +124,9 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings) {
                 s.profile.apps.forEachIndexed { i, ref ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(ref.label, color = p.text, fontSize = 18.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, -1) }, size = 40.dp, modifier = Modifier.graphicsLayer { rotationZ = 180f })
+                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, -1) }, size = 40.dp, description = "Move ${ref.label} up", modifier = Modifier.graphicsLayer { rotationZ = 180f })
                         Spacer(Modifier.width(8.dp))
-                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, 1) }, size = 40.dp)
+                        CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveHomeApp(i, 1) }, size = 40.dp, description = "Move ${ref.label} down")
                     }
                 }
                 if (s.profile.apps.isEmpty()) Text("No apps chosen yet.", color = p.textDim, modifier = Modifier.padding(24.dp))
@@ -146,9 +148,9 @@ fun LimitPage(vm: AppViewModel, s: Settings) {
     PageScaffold("App limit", onBack = { vm.pop() }) {
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                CircleIconButton("M5 12h14", onClick = { vm.setLimit(profile.limit - 1) }, size = 60.dp, active = false)
+                CircleIconButton("M5 12h14", onClick = { vm.setLimit(profile.limit - 1) }, size = 60.dp, active = false, description = "Lower the limit")
                 Text("${profile.limit}", color = p.text, fontSize = 80.sp, fontWeight = FontWeight.ExtraLight, modifier = Modifier.width(120.dp), textAlign = TextAlign.Center)
-                CircleIconButton(SIcons.Plus, onClick = { vm.setLimit(profile.limit + 1) }, size = 60.dp)
+                CircleIconButton(SIcons.Plus, onClick = { vm.setLimit(profile.limit + 1) }, size = 60.dp, description = "Raise the limit")
             }
             Text("Using ${profile.apps.size} of ${profile.limit}", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
         }
@@ -371,8 +373,8 @@ fun CardsPage(vm: AppViewModel, s: Settings) {
             }
             SettingRow("Order", "Position ${index + 1} of ${s.cards.size}") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, -1) }, size = 40.dp, modifier = Modifier.graphicsLayer { rotationZ = 180f })
-                    CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, 1) }, size = 40.dp)
+                    CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, -1) }, size = 40.dp, description = "Move card up", modifier = Modifier.graphicsLayer { rotationZ = 180f })
+                    CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, 1) }, size = 40.dp, description = "Move card down")
                 }
             }
         }

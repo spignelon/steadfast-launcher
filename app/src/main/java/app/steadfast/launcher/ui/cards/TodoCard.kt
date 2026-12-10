@@ -43,6 +43,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,18 +119,18 @@ fun TodoCard(vm: AppViewModel, expanded: Boolean, collapsible: Boolean, onToggle
                     )
                 }
                 Box(Modifier.size(40.dp).clip(CircleShape).pressable(onClick = pickDraftDue), contentAlignment = Alignment.Center) {
-                    SIcon(SIcons.Calendar, if (draftDue != null) p.accent else p.textDim, size = 20.dp)
+                    SIcon(SIcons.Calendar, if (draftDue != null) p.accent else p.textDim, size = 20.dp, description = "Set due date")
                 }
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(if (draft.isNotBlank()) p.accent else p.text.copy(alpha = 0.08f))
                         .pressable(enabled = draft.isNotBlank(), onClick = { vm.addTask(draft, draftDue); draft = ""; draftDue = null }),
                     contentAlignment = Alignment.Center,
-                ) { SIcon(SIcons.Plus, if (draft.isNotBlank()) p.onAccent else p.textDim, size = 20.dp) }
+                ) { SIcon(SIcons.Plus, if (draft.isNotBlank()) p.onAccent else p.textDim, size = 20.dp, description = "Add task") }
             }
             if (draftDue != null) {
                 Row(Modifier.padding(top = 8.dp, start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Due ${dueLabel(draftDue!!)}", color = p.accent, fontSize = 13.sp)
-                    Box(Modifier.padding(start = 6.dp).size(24.dp).pressable { draftDue = null }, contentAlignment = Alignment.Center) { SIcon(SIcons.Close, p.textDim, size = 14.dp) }
+                    Box(Modifier.padding(start = 6.dp).size(24.dp).pressable { draftDue = null }, contentAlignment = Alignment.Center) { SIcon(SIcons.Close, p.textDim, size = 14.dp, description = "Clear due date") }
                 }
             }
             Spacer(Modifier.padding(top = 6.dp))
@@ -237,10 +241,17 @@ private fun TaskRow(
         },
     ) {
         Row(
-            Modifier.fillMaxWidth().let { if (dragging) it.background(if (p.glass) Color(0xFF22222B) else p.card) else it }.padding(vertical = 8.dp),
+            Modifier.fillMaxWidth()
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction("Mark done") { onToggle(); true },
+                        CustomAccessibilityAction("Delete task") { onDelete(); true },
+                    )
+                }
+                .let { if (dragging) it.background(if (p.glass) Color(0xFF22222B) else p.card) else it }.padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.pressable(pressedScale = 0.88f, onClick = onToggle).padding(end = 14.dp)) { Check(false) }
+            Box(Modifier.semantics { contentDescription = "Mark ${task.text} as done" }.pressable(pressedScale = 0.88f, onClick = onToggle).padding(end = 14.dp)) { Check(false) }
             if (editing) {
                 val focus = remember { FocusRequester() }
                 var text by remember { mutableStateOf(task.text) }
@@ -255,13 +266,13 @@ private fun TaskRow(
                         focused = it.isFocused
                     },
                 )
-                Box(Modifier.size(36.dp).pressable(onClick = pickDue), contentAlignment = Alignment.Center) { SIcon(SIcons.Calendar, if (task.dueDay != null) p.accent else p.textDim, size = 19.dp) }
-                if (task.dueDay != null) Box(Modifier.size(36.dp).pressable { onSetDue(null) }, contentAlignment = Alignment.Center) { SIcon(SIcons.Close, p.textDim, size = 16.dp) }
+                Box(Modifier.size(36.dp).pressable(onClick = pickDue), contentAlignment = Alignment.Center) { SIcon(SIcons.Calendar, if (task.dueDay != null) p.accent else p.textDim, size = 19.dp, description = "Set due date") }
+                if (task.dueDay != null) Box(Modifier.size(36.dp).pressable { onSetDue(null) }, contentAlignment = Alignment.Center) { SIcon(SIcons.Close, p.textDim, size = 16.dp, description = "Clear due date") }
             } else {
                 Text(task.text, color = p.text, fontSize = 16.sp, modifier = Modifier.weight(1f).pressable(pressedScale = 0.99f, onClick = onStartEdit))
                 if (task.dueDay != null) Text(dueLabel(task.dueDay), color = if (overdue) Danger else p.textDim, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
             }
-            if (!swipeable) Box(Modifier.size(36.dp).pressable(onClick = onDelete), contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 18.dp) }
+            if (!swipeable) Box(Modifier.size(36.dp).pressable(onClick = onDelete), contentAlignment = Alignment.Center) { SIcon(SIcons.Trash, p.textDim, size = 18.dp, description = "Delete task") }
         }
     }
 }

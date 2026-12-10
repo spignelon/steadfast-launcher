@@ -51,6 +51,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.steadfast.launcher.ui.theme.LocalPalette
@@ -88,6 +89,7 @@ fun Modifier.pressable(
             interactionSource = source,
             indication = null,
             enabled = enabled,
+            role = Role.Button,
             onClick = onClick,
             onLongClick = onLongClick?.let { lc ->
                 {
@@ -141,8 +143,23 @@ fun CircleIconButton(
             .pressable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
-        SIcon(path, tint = if (active) p.onAccent else p.text, size = size * 0.46f)
+        SIcon(path, tint = if (active) p.onAccent else p.text, size = size * 0.46f, description = description ?: defaultIconLabel(path))
     }
+}
+
+private fun defaultIconLabel(path: String): String? = when (path) {
+    SIcons.Phone -> "Phone"
+    SIcons.Camera -> "Camera"
+    SIcons.Search -> "Search"
+    SIcons.Moon -> "Focus mode"
+    SIcons.Plus -> "Increase"
+    "M5 12h14" -> "Decrease"
+    SIcons.Reset -> "Reset"
+    SIcons.Flag -> "Lap"
+    SIcons.Skip -> "Skip"
+    SIcons.Play -> "Start"
+    SIcons.Pause -> "Pause"
+    else -> null
 }
 
 /** Full-screen dim + bottom sheet. Back dismisses. */
@@ -219,7 +236,7 @@ fun PageScaffold(title: String, onBack: () -> Unit, scroll: Boolean = true, acti
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(CircleShape).pressable(onClick = onBack), contentAlignment = Alignment.Center) {
-                SIcon(SIcons.Back, tint = p.text, size = 26.dp)
+                SIcon(SIcons.Back, tint = p.text, size = 26.dp, description = "Back")
             }
             Spacer(Modifier.weight(1f))
             actions()

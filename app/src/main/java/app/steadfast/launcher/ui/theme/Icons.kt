@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -54,9 +56,12 @@ fun SIcon(
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
     strokeWidth: Float = 1.75f,
+    /** Spoken by screen readers. Leave null when the icon sits next to text that already says it. */
+    description: String? = null,
 ) {
     val parsed = remember(path) { PathParser().parsePathString(path).toPath() }
-    Canvas(modifier.size(size)) {
+    val a11y = if (description != null) modifier.semantics { contentDescription = description } else modifier
+    Canvas(a11y.size(size)) {
         val scale = this.size.minDimension / 24f
         withTransform({ scale(scale, scale, pivot = Offset.Zero) }) {
             drawPath(parsed, tint, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))

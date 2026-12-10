@@ -11,6 +11,9 @@ import app.steadfast.launcher.ui.theme.BackgroundImages
 import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.AppFont
 import android.app.Application
+import app.steadfast.launcher.data.Backup
+import app.steadfast.launcher.data.BackupCodec
+import app.steadfast.launcher.data.BackupResult
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings as SysSettings
@@ -34,6 +37,7 @@ import java.util.UUID
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Profile
@@ -46,7 +50,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP }
 
 enum class ChooserTarget { CLOCK, CALENDAR, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -406,6 +410,70 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun launchHomeIntent(intent: Intent) {
         runCatching { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+
+    // ---- backup & restore ----
+
+    var backupMessage by mutableStateOf<String?>(null)
+    var pendingRestore by mutableStateOf<Backup?>(null)
+
+    fun exportBackup(uri: android.net.Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val text = BackupCodec.encode(
+                Backup(
+                    exportedAt = System.currentTimeMillis(),
+                    settings = container.settings.data.first(),
+                    tasks = container.tasks.data.first().tasks,
+                    notes = container.notes.data.first().notes,
+                ),
+            )
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
+            }
+            backupMessage = if (ok) "Backup saved." else "Couldn't save the backup. Try a different location."
+        }
+    }
+
+    fun readBackup(uri: android.net.Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    app.contentResolver.openInputStream(uri)!!.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            if (out.size() > BackupCodec.MAX_BYTES) return@runCatching null
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }.getOrNull()
+            }
+            if (text == null) { backupMessage = "Couldn't read that file."; return@launch }
+            when (val r = BackupCodec.decode(text)) {
+                is BackupResult.Ok -> { backupMessage = null; pendingRestore = r.backup }
+                is BackupResult.Invalid -> backupMessage = r.reason
+            }
+        }
+    }
+
+    fun cancelRestore() { pendingRestore = null }
+
+    fun confirmRestore() {
+        val backup = pendingRestore ?: return
+        pendingRestore = null
+        viewModelScope.launch {
+            val stamp = now()
+            container.settings.update { cur -> BackupCodec.merge(cur, backup.settings, stamp, freshInstall = !cur.onboarded) }
+            container.tasks.update { it.copy(tasks = BackupCodec.mergeTasks(it.tasks, backup.tasks)) }
+            container.notes.update { it.copy(notes = BackupCodec.mergeNotes(it.notes, backup.notes)) }
+            backupMessage = "Backup restored."
+        }
     }
 
     // ---- cards & layout ----
