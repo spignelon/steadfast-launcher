@@ -2,6 +2,8 @@
 
 **A minimalist Android launcher that holds you to the apps you chose.**
 
+[Website](https://steadfast.ujjawalsaini.com) · [Download](../../releases/latest) · [Privacy](https://steadfast.ujjawalsaini.com/privacy)
+
 Most "minimal" launchers hide your apps until you give in and add one back. Steadfast makes the choice stick: new apps take 10 days to arrive, so a bad moment can't talk you into a new distraction. No ads, no trackers, no accounts.
 
 <p align="center">
