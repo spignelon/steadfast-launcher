@@ -68,13 +68,20 @@ Search only finds apps already on your home screen, and a backup restore can't b
 **Looks**
 - 10 themes: Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, plus a custom accent
 - 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
-- 5 clock styles: thin, bold stack, mono, analog and words
+- **Custom themes**: import a `.zip` to restyle every screen (colours, shapes, frames, fonts, wallpaper, logo, clock, pause screen, particles). [Make your own](docs/THEMES.md) with a plain `theme.json` and a folder of pictures; an [example theme](docs/theme-example/aurora) is included
+- 6 clock styles: thin, bold stack, mono, analog, words and HUD (more from a theme)
 - Backgrounds: solid, gradient, slowly drifting gradient, system wallpaper, or your own picture with blur and dim
 - Works with ADW/Nova-style icon packs
 
 **Your data**
 - **Backup and restore** to one readable JSON file (settings, tasks and notes) with the system file picker. You can restore from the welcome screen on a new phone
 - **Accessible**: labelled controls for TalkBack, custom actions where gestures are used, and layouts that scale with large system text
+
+## Custom themes
+
+Settings > Appearance > **Import .zip** loads a theme from a file. A theme is a folder with a `theme.json` and optional pictures and fonts, so it is data only and cannot run code. Importing is safe-guarded (no paths outside the theme, size limits, pictures and fonts only) and nothing needs a storage permission.
+
+Read the [theme guide](docs/THEMES.md) for every option, then zip [`docs/theme-example/aurora`](docs/theme-example/aurora) as a starting point. Themes are not included in backups; re-import the zip on a new phone. Only share a theme if you have the right to every picture and font in it.
 
 ## Install
 

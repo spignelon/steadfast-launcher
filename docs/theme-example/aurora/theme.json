@@ -1,0 +1,77 @@
+// Aurora: a small example theme for Steadfast Launcher. Every picture in art/ was made for this
+// example and may be reused freely. Comments and trailing commas are allowed in theme.json.
+// The full list of keys is in docs/THEMES.md.
+{
+  "format": 1,
+  "id": "aurora",
+  "name": "Aurora",
+  "author": "Steadfast",
+  "version": "1.0",
+  "description": "Night sky, green and violet light, rounded glass panels.",
+
+  // Colours: "#RRGGBB" or "#AARRGGBB". Everything not listed is worked out from these.
+  "colors": {
+    "background": "#070B1C",
+    "backgroundEnd": "#0E1630",
+    "surface": "#141C38",
+    "text": "#EEF3FF",
+    "textDim": "#8D9AC0",
+    "accent": "#58FFC8",
+    "onAccent": "#03140E",
+    "secondary": "#968CFF",
+    "tertiary": "#FF8FB1",
+    "danger": "#FF6B81",
+    "dark": true
+  },
+
+  "shape": { "corners": "round", "radius": 1.2, "buttons": "pill", "dots": "circle" },
+
+  // Cards, sheets and the search field.
+  "panel": { "style": "line", "fill": "#B3141C38", "border": "#58FFC8", "borderWidth": 1 },
+  // Pills and round buttons.
+  "button": { "style": "glow", "border": "#968CFF", "glow": "#968CFF", "glowRadius": 8 },
+
+  // No fonts here, so the app's own font is used. Add .ttf or .otf files to the zip to ship one:
+  // "fonts": { "body": "fonts/Body.ttf", "display": "fonts/Title.ttf", "clock": "fonts/Clock.ttf" },
+
+  "type": {
+    "labelCaps": true,
+    "labelPrefix": "~ ",
+    "labelColor": "secondary",
+    "titleEffect": "glow",
+    "titleRule": "line",
+    "titleWeight": 300,
+    "letterSpacing": 1
+  },
+
+  "background": {
+    "image": "art/wallpaper.jpg",
+    "dim": 0.15,
+    "pagesDim": 0.7,
+    "pagesBlur": 0.6,
+    "fadeBottom": 0.4,
+    "focusX": 0.5,
+    "focusY": 0.3
+  },
+
+  "logo": { "image": "art/logo.png", "placement": "top", "size": 64, "showInSettings": true },
+
+  "clock": { "style": "thin", "color": "text", "glow": 10, "glowColor": "accent", "dateColor": "secondary" },
+
+  "effects": {
+    "particles": { "image": "art/dot.png", "count": 16, "speed": 0.4, "direction": "up", "minSize": 6, "maxSize": 16, "opacity": 0.7, "sway": 20 }
+  },
+
+  "pause": {
+    "image": "art/pause.png",
+    "motion": "rotate",
+    "imageSize": 190,
+    "rings": "circle",
+    "ringColor": "accent",
+    "spinSeconds": 30
+  },
+
+  "home": { "caps": "normal", "weight": 300 },
+
+  "texts": { "pauseTag": "Breathe", "pauseTitle": "Is it worth opening?" }
+}

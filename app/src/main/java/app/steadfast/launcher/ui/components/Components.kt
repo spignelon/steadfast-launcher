@@ -206,7 +206,7 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .panelFrame(LocalLook.current.sheet, p.solid)
+                    .panelFrame(LocalLook.current.sheet, p.solid, opaque = true)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding()
                     .imePadding()

@@ -47,7 +47,7 @@ class ThemeSpecTest {
     }
 
     @Test fun idsMustBeSimple() {
-        assertTrue(ThemeSpec.ID.matches("cyberpunk-2077"))
+        assertTrue(ThemeSpec.ID.matches("neon-grid-2077"))
         assertFalse(ThemeSpec.ID.matches("../evil"))
         assertFalse(ThemeSpec.ID.matches("Has Space"))
         assertFalse(ThemeSpec.ID.matches(""))

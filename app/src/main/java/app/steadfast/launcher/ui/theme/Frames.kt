@@ -27,7 +27,8 @@ import kotlin.math.roundToInt
 
 /** A card, sheet or field surface: the theme's panel frame around [fill] (the normal surface colour). */
 @Composable
-fun Modifier.panelFrame(shape: Shape, fill: Color): Modifier = framed(LocalLook.current.panel, null, shape, fill)
+fun Modifier.panelFrame(shape: Shape, fill: Color, opaque: Boolean = false): Modifier =
+    framed(LocalLook.current.panel, null, shape, fill, opaque)
 
 /**
  * A button surface. [fill] is its normal background, [active] means filled or selected (the pressed picture of
@@ -43,14 +44,14 @@ fun Modifier.buttonFrame(shape: Shape, fill: Color, active: Boolean = false): Mo
 @Composable
 fun buttonTextColor(default: Color): Color = LocalLook.current.button.takeIf { it.isImage }?.textColor ?: default
 
-private fun Modifier.framed(f: ResolvedFrame, img: ImageBitmap?, shape: Shape, fill: Color): Modifier {
+private fun Modifier.framed(f: ResolvedFrame, img: ImageBitmap?, shape: Shape, fill: Color, opaque: Boolean = false): Modifier {
     if (f.style == FrameStyle.NONE) return this.clip(shape).background(fill)
     val image = f.style == FrameStyle.IMAGE && img != null
     val s = if (image) RectangleShape else shape
     var m: Modifier = this
     if (f.style == FrameStyle.GLOW) m = m.glowBehind(f.glow, f.glowRadius.value, s)
     m = if (image) m.drawBehind { nineSlice(img!!, f) }.padding(f.inset)
-    else m.clip(s).background(f.fill ?: fill)
+    else m.clip(s).background((f.fill ?: fill).let { if (opaque && it.alpha < 0.97f) it.copy(alpha = 0.97f) else it })
     return when (f.style) {
         FrameStyle.LINE, FrameStyle.GLOW -> m.border(f.borderWidth, f.border, s)
         FrameStyle.DOUBLE -> m.border(f.borderWidth, f.border, s).drawWithContent {

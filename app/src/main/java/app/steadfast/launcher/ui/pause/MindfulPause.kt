@@ -93,9 +93,7 @@ fun MindfulPause(label: String, seconds: Int, onOpen: () -> Unit, onCancel: () -
             .fillMaxSize()
             .pageBackground(p, Color(0xF2101015))
             // Swallow touches so nothing underneath can be tapped during the pause.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
     ) {
         look.images["pausebg"]?.let { bg ->
             Canvas(Modifier.fillMaxSize()) {
@@ -108,7 +106,7 @@ fun MindfulPause(label: String, seconds: Int, onOpen: () -> Unit, onCancel: () -
             }
         }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 32.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
