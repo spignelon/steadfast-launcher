@@ -41,7 +41,12 @@ fun PendingControls(vm: AppViewModel, p: PendingApp, now: Stamp, modifier: Modif
     val phase = CoolingOffPolicy.phase(p, now)
     Column(modifier.fillMaxWidth()) {
         if (showStatus) Text(pendingStatus(p, now), color = c.textDim, fontSize = 14.sp, lineHeight = 20.sp)
-        Row(Modifier.padding(top = if (showStatus) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wraps onto a second line when a theme's wide capitals leave no room (the last button used to be cut off).
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.padding(top = if (showStatus) 8.dp else 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             if (phase == Phase.READY) PillButton("Confirm", { vm.confirmPending(p.id) }, small = true)
             if (phase == Phase.WAITING || phase == Phase.READY) PillButton("Start over", { vm.resetPending(p.id) }, filled = false, small = true)
             PillButton("Cancel", { vm.cancelPending(p.id) }, filled = false, small = true)

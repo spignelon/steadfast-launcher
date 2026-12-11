@@ -44,10 +44,13 @@ fun EffectText(
 ) {
     val look = LocalLook.current
     val base = LocalTextStyle.current
+    // Wide display fonts report very tight line metrics, so a name that wraps (a long app name on the pause screen) would
+    // draw its lines on top of each other. Give wrapping text a normal line height.
+    val lines = if (lineHeight == TextUnit.Unspecified && maxLines > 1) fontSize * 1.2f else lineHeight
     @Composable
     fun copy(c: Color, m: Modifier = Modifier, shadow: Shadow? = null) = Text(
         text, color = c, fontSize = fontSize, fontWeight = fontWeight, letterSpacing = letterSpacing, fontFamily = fontFamily,
-        maxLines = maxLines, softWrap = maxLines > 1, textAlign = textAlign, lineHeight = lineHeight, modifier = m,
+        maxLines = maxLines, softWrap = maxLines > 1, textAlign = textAlign, lineHeight = lines, modifier = m,
         style = if (shadow != null) base.copy(shadow = shadow) else base,
     )
     when (effect) {

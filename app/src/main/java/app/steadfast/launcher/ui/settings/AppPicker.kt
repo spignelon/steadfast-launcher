@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.steadfast.launcher.data.Fuzzy
 import app.steadfast.launcher.model.AppRef
+import app.steadfast.launcher.ui.components.PillButton
 import app.steadfast.launcher.ui.components.pressable
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SIcon
@@ -60,6 +61,7 @@ fun AppPicker(
 ) {
     val p = LocalPalette.current
     val haptic = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
     var flashLimit by remember { mutableStateOf(false) }
     LaunchedEffect(flashLimit) { if (flashLimit) { delay(1400); flashLimit = false } }
@@ -96,13 +98,21 @@ fun AppPicker(
             "Your home is full. Remove an app first.", color = LocalLook.current.danger, fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
         )
+        if (shown.isEmpty()) Text(
+            if (query.isBlank()) "No apps found." else "No apps match \u201c${query.trim()}\u201d.",
+            color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+        )
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomPadding)) {
             items(shown, key = { it.key }) { ref ->
                 val on = ref.key in selectedKeys
                 val waiting = pendingByKey[ref.key]
                 Column(Modifier.fillMaxWidth()) {
                     Row(
-                        Modifier.fillMaxWidth().pressable(pressedScale = 0.985f) {
+                        Modifier.fillMaxWidth().pressable(
+                            pressedScale = 0.985f,
+                            // A shortcut can be taken away from here; apps can only be uninstalled in Android's settings.
+                            onLongClick = if (ref.isShortcut && vm != null && waiting == null) { { expanded = if (expanded == ref.key) null else ref.key } } else null,
+                        ) {
                             when {
                                 waiting != null -> expanded = if (expanded == ref.key) null else ref.key
                                 !on && limit != null && selected.size + pendingCount >= limit -> {
@@ -117,6 +127,10 @@ fun AppPicker(
                         Column(Modifier.weight(1f)) {
                             Text(ref.label, color = p.text, fontSize = 18.sp, maxLines = 1)
                             if (waiting != null && now != null) Text(pendingStatus(waiting, now), color = p.textDim, fontSize = 12.sp, maxLines = 1)
+                            else if (ref.isShortcut) {
+                                val source = remember(ref.pkg) { appLabelOf(context, ref.pkg) }
+                                Text(if (source != null) "Shortcut · $source" else "Shortcut", color = p.textDim, fontSize = 12.sp, maxLines = 1)
+                            }
                         }
                         Box(
                             Modifier.size(26.dp).clip(LocalLook.current.round)
@@ -128,6 +142,10 @@ fun AppPicker(
                             else if (waiting != null) SIcon(SIcons.Clock, tint = p.accent, size = 14.dp)
                         }
                     }
+                    if (ref.isShortcut && vm != null && waiting == null && expanded == ref.key) {
+                        Text("This only removes it from Steadfast. The browser keeps its own copy.", color = p.textDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 24.dp))
+                        PillButton("Remove shortcut", { vm.deleteShortcut(ref); expanded = null }, filled = false, small = true, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp))
+                    }
                     if (waiting != null && now != null && expanded == ref.key) {
                         PendingControls(vm!!, waiting, now, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), showStatus = false)
                     }
@@ -136,3 +154,8 @@ fun AppPicker(
         }
     }
 }
+
+private fun appLabelOf(context: android.content.Context, pkg: String): String? = runCatching {
+    val pm = context.packageManager
+    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+}.getOrNull()

@@ -44,6 +44,7 @@ import app.steadfast.launcher.Route
 import app.steadfast.launcher.data.HomeSearch
 import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.Settings
+import app.steadfast.launcher.ui.components.blockTouchesBelow
 import app.steadfast.launcher.ui.components.pressable
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SIcon
@@ -72,6 +73,7 @@ fun SearchOverlay(vm: AppViewModel, settings: Settings, homeApps: List<AppRef>, 
         Modifier
             .fillMaxSize()
             .pageBackground(p, Color(0xF2101015))
+            .blockTouchesBelow()
             .statusBarsPadding()
             .imePadding(),
     ) {

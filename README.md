@@ -48,6 +48,7 @@ Search only finds apps already on your home screen, and a backup restore can't b
 - **Profiles** such as Work, Personal or Trading, each with its own apps, limit and focus list. Switch with chips on the home screen, or by a day-and-time schedule
 - **Mindful pause**: an optional 5, 10 or 30 second breathing countdown before chosen apps open
 - Rename any app from its long-press menu
+- **Web apps and shortcuts**: add a site from your browser ("Add to Home screen" or "Install app") while Steadfast is your home app and it offers to keep it in Choose your apps. It then follows the same rules as any other app
 
 **Gestures**
 - Swipe right: a quick panel with Steadfast settings, contacts, phone and messages

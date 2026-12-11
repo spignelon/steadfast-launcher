@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.LruCache
@@ -32,6 +33,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
     val loaded: StateFlow<Boolean> = _loaded
 
     @Volatile private var infos: Map<String, LauncherActivityInfo> = emptyMap()
+    @Volatile private var shortcuts: Map<String, ShortcutInfo> = emptyMap()
     private val icons = LruCache<String, ImageBitmap>(160)
     private var refreshJob: Job? = null
 
@@ -41,6 +43,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         override fun onPackageChanged(packageName: String, user: UserHandle) = scheduleRefresh()
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = scheduleRefresh()
         override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = scheduleRefresh()
+        override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) = scheduleRefresh()
     }
 
     fun start() {
@@ -52,17 +55,24 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         refreshJob?.cancel()
         refreshJob = scope.launch {
             if (!immediate) delay(250) // debounce bursts of package events
-            val (list, map) = withContext(Dispatchers.IO) { query() }
-            infos = map
-            icons.evictAll()
-            _apps.value = list
+            val snap = withContext(Dispatchers.IO) { query() }
+            val list = snap.list
+            infos = snap.infos
+            shortcuts = snap.shortcuts
+            // Refreshing on every resume is cheap only if unchanged lists don't throw the icon cache away.
+            if (list != _apps.value) { icons.evictAll(); _apps.value = list }
             _loaded.value = true
         }
     }
 
-    private fun query(): Pair<List<AppRef>, Map<String, LauncherActivityInfo>> {
+    private class Snapshot(val list: List<AppRef>, val infos: Map<String, LauncherActivityInfo>, val shortcuts: Map<String, ShortcutInfo>)
+
+    private fun query(): Snapshot {
         val result = ArrayList<AppRef>(128)
         val map = HashMap<String, LauncherActivityInfo>(128)
+        val pins = HashMap<String, ShortcutInfo>()
+        // Pinned shortcuts (web apps from a browser) are only handed to the default home app.
+        val canShortcuts = runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
         for (user in launcherApps.profiles) {
             val serial = userManager.getSerialNumberForUser(user)
             for (info in launcherApps.getActivityList(null, user)) {
@@ -76,19 +86,33 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
                 result += ref
                 map[ref.key] = info
             }
+            if (canShortcuts) {
+                val query = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+                val found = runCatching { launcherApps.getShortcuts(query, user) }.getOrNull().orEmpty()
+                for (si in found) {
+                    if (!si.isEnabled || !si.isPinned || si.`package` == context.packageName) continue
+                    val ref = AppRef.shortcut(
+                        pkg = si.`package`, id = si.id, user = serial,
+                        label = (si.shortLabel ?: si.longLabel)?.toString().orEmpty().ifBlank { si.id },
+                    )
+                    result += ref
+                    pins[ref.key] = si
+                }
+            }
         }
         result.sortBy { it.label.lowercase() }
-        return result to map
+        return Snapshot(result, map, pins)
     }
 
-    fun isInstalled(ref: AppRef): Boolean = !_loaded.value || infos.containsKey(ref.key)
+    fun isInstalled(ref: AppRef): Boolean = !_loaded.value || infos.containsKey(ref.key) || shortcuts.containsKey(ref.key)
 
     private fun userOf(serial: Long): UserHandle? = userManager.getUserForSerialNumber(serial)
 
     fun launch(ref: AppRef): Boolean {
         val user = userOf(ref.user) ?: return false
         return try {
-            launcherApps.startMainActivity(ComponentName(ref.pkg, ref.cls), user, null, null)
+            if (ref.isShortcut) launcherApps.startShortcut(ref.pkg, ref.shortcutId, null, null, user)
+            else launcherApps.startMainActivity(ComponentName(ref.pkg, ref.cls), user, null, null)
             true
         } catch (_: Exception) {
             false
@@ -97,8 +121,34 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
 
     fun openAppInfo(ref: AppRef) {
         val user = userOf(ref.user) ?: return
+        if (ref.isShortcut) {
+            // A shortcut has no screen of its own: show the app that owns it (the browser).
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ref.pkg}"))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
         runCatching { launcherApps.startAppDetailsActivity(ComponentName(ref.pkg, ref.cls), user, null, null) }
     }
+
+    /** Takes a pinned shortcut away from this launcher (the owning app keeps its own copy, if any). Returns false if it failed. */
+    fun unpin(ref: AppRef): Boolean {
+        if (!ref.isShortcut) return false
+        val user = userOf(ref.user) ?: return false
+        val keep = shortcuts.values.filter { it.`package` == ref.pkg && it.userHandle == user && it.id != ref.shortcutId }.map { it.id }
+        val ok = runCatching { launcherApps.pinShortcuts(ref.pkg, keep, user) }.isSuccess
+        scheduleRefresh(immediate = true)
+        return ok
+    }
+
+    /** Name of the app that owns a shortcut (for example the browser), shown as a hint in lists. */
+    fun sourceLabel(ref: AppRef): String? = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(ref.pkg, 0)).toString()
+    }.getOrNull()
 
     @Volatile private var pack: IconPack? = null
     private var requestedPack: String? = null
@@ -115,6 +165,13 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
     /** Synchronous, cached icon load. Call from a background dispatcher. */
     fun icon(ref: AppRef, sizePx: Int): ImageBitmap? {
         icons.get(ref.key)?.let { return it }
+        if (ref.isShortcut) {
+            val si = shortcuts[ref.key] ?: return null
+            val dpi = context.resources.displayMetrics.densityDpi
+            val bmp = runCatching { launcherApps.getShortcutIconDrawable(si, dpi)?.toBitmap(sizePx, sizePx)?.asImageBitmap() }.getOrNull() ?: return null
+            icons.put(ref.key, bmp)
+            return bmp
+        }
         val info = infos[ref.key] ?: return null
         val themed = pack?.drawableFor(info.componentName)
         val bmp = runCatching { (themed ?: info.getIcon(0)).toBitmap(sizePx, sizePx).asImageBitmap() }.getOrNull() ?: return null

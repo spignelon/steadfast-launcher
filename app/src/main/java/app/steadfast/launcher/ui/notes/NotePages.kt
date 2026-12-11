@@ -107,10 +107,10 @@ fun NoteEditor(vm: AppViewModel) {
 
     val current = note.copy(title = title, body = body)
     val saveMd = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
-        uri?.let { context.contentResolver.openOutputStream(it)?.use { o -> o.write(current.asText(true).toByteArray()) } }
+        uri?.let { saveTo(context, it, current.asText(true)) }
     }
     val saveTxt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        uri?.let { context.contentResolver.openOutputStream(it)?.use { o -> o.write(current.asText(false).toByteArray()) } }
+        uri?.let { saveTo(context, it, current.asText(false)) }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -148,7 +148,9 @@ fun NoteEditor(vm: AppViewModel) {
         SheetHost(menu, onDismiss = { menu = false }) {
             SheetAction("Share as text", SIcons.Share) {
                 menu = false
-                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current.asText(false)).putExtra(Intent.EXTRA_SUBJECT, current.heading), null))
+                runCatching {
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current.asText(false)).putExtra(Intent.EXTRA_SUBJECT, current.heading), null))
+                }.onFailure { android.widget.Toast.makeText(context, "Couldn't share this note.", android.widget.Toast.LENGTH_SHORT).show() }
             }
             SheetAction("Save as Markdown (.md)", SIcons.Download) { menu = false; saveMd.launch(fileName(current, "md")) }
             SheetAction("Save as text (.txt)", SIcons.Download) { menu = false; saveTxt.launch(fileName(current, "txt")) }
@@ -180,4 +182,10 @@ fun NotesListPage(vm: AppViewModel) {
             }
         }
     }
+}
+
+/** Writes an exported note, telling the user when the chosen place can't be written (full storage, revoked access). */
+private fun saveTo(context: android.content.Context, uri: android.net.Uri, text: String) {
+    val ok = runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
+    android.widget.Toast.makeText(context, if (ok) "Saved." else "Couldn't save the note there.", android.widget.Toast.LENGTH_SHORT).show()
 }

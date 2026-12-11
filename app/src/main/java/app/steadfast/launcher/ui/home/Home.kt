@@ -203,7 +203,6 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     }
 
     val overscroll = remember { OverscrollTracker() }
-    fun start(intent: Intent) = vm.launchHomeIntent(intent)
     fun runGesture(action: GestureAction) {
         if (action.type == GestureType.NONE) return
         if (settings.home.haptics) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -216,7 +215,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     fun openCalendar() {
         val app = settings.calendarApp
         if (app != null && vm.launch(app)) return
-        start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
+        vm.launchHomeIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR), "No calendar app found")
     }
     fun openWeather() {
         // Chosen app first, then anything that calls itself a weather app (Nothing Weather, Google Weather…), else just refresh.
@@ -229,7 +228,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     fun openClock() {
         val app = settings.clockApp
         if (app != null && vm.launch(app)) return
-        start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        vm.launchHomeIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS), "No clock app found")
     }
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -345,12 +344,12 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircleIconButton(SIcons.Phone, onClick = { start(Intent(Intent.ACTION_DIAL)) })
+            CircleIconButton(SIcons.Phone, onClick = { vm.launchHomeIntent(Intent(Intent.ACTION_DIAL), "No phone app found") })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircleIconButton(SIcons.Moon, onClick = { vm.toggleFocus() }, active = settings.focusMode, description = if (settings.focusMode) "Focus mode, on" else "Focus mode, off")
                 CircleIconButton(SIcons.Search, onClick = { searchOpen = true })
             }
-            CircleIconButton(SIcons.Camera, onClick = { start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) })
+            CircleIconButton(SIcons.Camera, onClick = { vm.launchHomeIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "No camera app found") })
         }
 
         AnimatedVisibility(
@@ -405,8 +404,11 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                 SheetAction("Remove from home", SIcons.Close) {
                     vm.removeHomeApp(target); actionsFor = null
                 }
-                SheetAction("App info", SIcons.Info) {
+                SheetAction(if (target.isShortcut) "Browser info" else "App info", SIcons.Info) {
                     vm.openAppInfo(target); actionsFor = null
+                }
+                if (target.isShortcut) SheetAction("Delete shortcut", SIcons.Close, danger = true) {
+                    vm.deleteShortcut(target); actionsFor = null
                 }
             }
         }

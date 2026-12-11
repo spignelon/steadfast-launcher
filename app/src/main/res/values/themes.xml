@@ -10,4 +10,11 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
+
+    <!-- The small "add to your app list" window that appears over whatever you were doing in the browser. -->
+    <style name="Theme.Steadfast.Dialog" parent="Theme.Steadfast">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
 </resources>

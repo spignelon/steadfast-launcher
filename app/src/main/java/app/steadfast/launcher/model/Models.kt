@@ -6,6 +6,19 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppRef(val pkg: String, val cls: String, val user: Long, val label: String) {
     val key: String get() = "$pkg/$cls#$user"
+
+    /**
+     * A pinned shortcut (a web app added from a browser, "Add to Home screen") is not an installed app. It is stored as an
+     * AppRef whose [cls] is "shortcut:<id>" and [pkg] is the app that owns it, so every feature that keys by [key]
+     * (home list, the 7 + 3 day wait, pause, rename, backup) treats it like any other entry.
+     */
+    val isShortcut: Boolean get() = cls.startsWith(SHORTCUT_PREFIX)
+    val shortcutId: String get() = cls.removePrefix(SHORTCUT_PREFIX)
+
+    companion object {
+        const val SHORTCUT_PREFIX = "shortcut:"
+        fun shortcut(pkg: String, id: String, user: Long, label: String) = AppRef(pkg, SHORTCUT_PREFIX + id, user, label)
+    }
 }
 
 /** A point in time recorded with three clocks so the 7-day lock is hard to cheat. */

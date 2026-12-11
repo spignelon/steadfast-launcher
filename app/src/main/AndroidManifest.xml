@@ -60,6 +60,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Browsers ask the home app to accept a pinned shortcut ("Install app" / "Add to Home screen" for a web app). -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:autoRemoveFromRecents="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Steadfast.Dialog">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".gestures.LockAdminReceiver"
             android:description="@string/lock_admin_description"

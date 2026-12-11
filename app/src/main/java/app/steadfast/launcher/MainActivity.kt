@@ -23,6 +23,13 @@ class MainActivity : ComponentActivity() {
         setContent { SteadfastRoot(vm) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Apps or shortcuts may have changed while we were away, or we may just have become the home app (which is
+        // what lets us see pinned shortcuts), so look again.
+        vm.refreshApps()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Pressing Home while we're already on top: collapse overlays and scroll to the top.

@@ -122,13 +122,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun open(ref: AppRef): Boolean {
         val seconds = settings.value?.appPrefs?.get(ref.key)?.pauseSeconds ?: 0
         if (seconds > 0) { pendingPause = ref; return true }
-        return launch(ref)
+        return launchOrExplain(ref)
+    }
+
+    /** Opens [ref]; when it can't be opened (removed, disabled, work profile paused) say so and refresh the list. */
+    private fun launchOrExplain(ref: AppRef): Boolean {
+        if (launch(ref)) return true
+        toast("Couldn't open ${settings.value?.appPrefs?.get(ref.key)?.label ?: ref.label}. It may have been removed.")
+        return false
     }
 
     fun confirmPause() {
         val ref = pendingPause ?: return
         pendingPause = null
-        if (!launch(ref)) refreshApps()
+        if (!launchOrExplain(ref)) refreshApps()
     }
 
     fun cancelPause() { pendingPause = null }
@@ -408,7 +415,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun switchProfile(id: String) = update { s -> if (s.profiles.any { it.id == id }) s.copy(activeProfile = id) else s }
 
     fun addProfile(name: String): String? {
-        val n = name.trim()
+        val n = name.trim().take(24)
         val s = settings.value ?: return null
         if (n.isEmpty() || s.profiles.size >= MAX_PROFILES) return null
         val id = UUID.randomUUID().toString()
@@ -418,7 +425,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun editProfile(id: String, f: (Profile) -> Profile) = update { s ->
-        s.copy(profiles = s.profiles.map { if (it.id == id) f(it) else it })
+        s.copy(profiles = s.profiles.map { if (it.id == id) f(it).let { p -> p.copy(name = p.name.take(24)) } else it })
     }
 
     fun deleteProfile(id: String) = update { s ->
@@ -439,6 +446,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         update { ProfileSchedules.apply(it, t.dayOfWeek.value - 1, t.hour * 60 + t.minute) }
     }
     fun openAppInfo(ref: AppRef) = repo.openAppInfo(ref)
+
+    /** Removes a pinned shortcut from this launcher and from everywhere it was used (home, waiting requests, pause, rename). */
+    fun deleteShortcut(ref: AppRef) {
+        if (!ref.isShortcut) return
+        if (!repo.unpin(ref)) { toast("Couldn't remove it. Steadfast has to be your home app."); return }
+        update { s ->
+            s.copy(
+                profiles = s.profiles.map { p -> p.copy(apps = p.apps.filterNot { it.key == ref.key }, distractingKeys = p.distractingKeys - ref.key) },
+                pending = s.pending.filterNot { it.app.key == ref.key },
+                appPrefs = s.appPrefs - ref.key,
+            )
+        }
+    }
     fun icon(ref: AppRef, sizePx: Int): ImageBitmap? {
         repo.setIconPack(settings.value?.home?.iconPack) // no-op unless the choice changed (or this is the first icon after launch)
         return repo.icon(ref, sizePx)
@@ -541,9 +561,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         p.copy(distractingKeys = if (value) p.distractingKeys + ref.key else p.distractingKeys - ref.key)
     }
 
-    fun launchHomeIntent(intent: Intent) {
-        runCatching { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
+    fun launchHomeIntent(intent: Intent, failure: String = "Couldn't open that app") = launchOrToast(intent, failure)
 
 
     // ---- backup & restore ----
@@ -672,7 +690,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveNote(id: String, title: String, body: String) {
         viewModelScope.launch {
             container.notes.update { list ->
-                list.copy(notes = list.notes.map { if (it.id == id) it.copy(title = title, body = body, updated = System.currentTimeMillis()) else it })
+                // Opening a note (nothing typed) must not count as an edit, or it would jump to the top of the list.
+                list.copy(notes = list.notes.map { if (it.id == id && (it.title != title || it.body != body)) it.copy(title = title, body = body, updated = System.currentTimeMillis()) else it })
             }
         }
     }

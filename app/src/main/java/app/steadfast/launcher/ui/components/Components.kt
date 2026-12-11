@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +68,16 @@ import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.Palette
 import app.steadfast.launcher.ui.theme.SIcon
 import app.steadfast.launcher.ui.theme.SIcons
+
+/**
+ * Swallows every touch that reaches it. A page drawn over another screen uses this so a tap on empty space (an empty
+ * filter result, the gap under a list) can never fall through to the row underneath and open an app.
+ */
+fun Modifier.blockTouchesBelow(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
+    }
+}
 
 /** A fully opaque surface colour for sheets/dialogs (glass palettes are translucent). */
 val Palette.solid: Color get() = if (glass) Color(0xFF1A1A22) else surface

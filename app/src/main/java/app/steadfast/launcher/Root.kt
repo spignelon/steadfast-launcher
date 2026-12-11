@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.steadfast.launcher.ui.components.blockTouchesBelow
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.steadfast.launcher.model.Background
@@ -100,8 +102,10 @@ fun SteadfastRoot(vm: AppViewModel) {
             if (!s.onboarded) {
                 Onboarding(vm)
             } else {
-                HomeScreen(vm, s)
                 val top = vm.stack.lastOrNull()
+                // While a page or the pause screen covers home, screen readers must not reach the rows underneath either.
+                val covered = top != null || vm.pendingPause != null
+                Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { HomeScreen(vm, s) }
                 AnimatedContent(
                     targetState = top,
                     transitionSpec = {
@@ -111,6 +115,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                     },
                     label = "pages",
                 ) { route ->
+                    if (route == null) Box(Modifier.fillMaxSize()) else Box(Modifier.fillMaxSize().blockTouchesBelow()) {
                     when (route) {
                         Route.SETTINGS -> SettingsHome(vm, s)
                         Route.PICKER -> HomeAppsPage(vm, s)
@@ -131,12 +136,15 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.BACKUP -> BackupPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
+                    }
                 }
                 val pending = vm.pendingPause
                 AnimatedContent(targetState = pending, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) }, label = "pause") { ref ->
                     if (ref != null) {
                         val seconds = s.appPrefs[ref.key]?.pauseSeconds ?: 0
-                        MindfulPause(s.appPrefs[ref.key]?.label ?: ref.label, seconds, onOpen = vm::confirmPause, onCancel = vm::cancelPause)
+                        Box(Modifier.fillMaxSize().blockTouchesBelow()) {
+                            MindfulPause(s.appPrefs[ref.key]?.label ?: ref.label, seconds, onOpen = vm::confirmPause, onCancel = vm::cancelPause)
+                        }
                     } else Box(Modifier.fillMaxSize())
                 }
             }
