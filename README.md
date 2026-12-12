@@ -107,7 +107,10 @@ You need JDK 17 and the Android SDK (platform 37.1, build-tools 36 or newer).
 ```bash
 ./gradlew assembleDebug                  # debug APK
 ./gradlew testDebugUnitTest lintDebug    # tests and lint
+./gradlew connectedDebugAndroidTest       # UI and storage tests (needs an emulator)
 ```
+
+See [docs/TESTING.md](docs/TESTING.md) for how the unit, property and instrumented tests fit together.
 
 ## Contributing
 

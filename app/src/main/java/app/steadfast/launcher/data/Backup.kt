@@ -171,6 +171,8 @@ object BackupCodec {
         var pending = current.pending.filter { it.slot != Slot.HOME || it.profileId in ids }
         for (r in requests) {
             if (pending.size >= CoolingOffPolicy.MAX_PENDING) break
+            // A shortcut or gesture slot holds one request. One already waiting here is left alone, not replaced (that would restart its wait).
+            if (r.slot != Slot.HOME && pending.any { it.slot == r.slot }) continue
             pending = CoolingOffPolicy.request(pending, r.slot, r.app, r.profileId, now, r.id)
         }
         return clean.copy(

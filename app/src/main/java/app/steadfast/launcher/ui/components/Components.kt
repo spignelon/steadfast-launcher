@@ -70,12 +70,13 @@ import app.steadfast.launcher.ui.theme.SIcon
 import app.steadfast.launcher.ui.theme.SIcons
 
 /**
- * Swallows every touch that reaches it. A page drawn over another screen uses this so a tap on empty space (an empty
- * filter result, the gap under a list) can never fall through to the row underneath and open an app.
+ * Makes everything inside this area a touch target, so a tap on empty space of a page drawn over another screen (an empty
+ * filter result, the gap under a list) stops here instead of falling through to the row underneath and opening an app.
+ * The events themselves are left unconsumed: consuming them would stop buttons on the page from seeing their own taps.
  */
 fun Modifier.blockTouchesBelow(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
-        while (true) awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
+        while (true) awaitPointerEvent(PointerEventPass.Final)
     }
 }
 

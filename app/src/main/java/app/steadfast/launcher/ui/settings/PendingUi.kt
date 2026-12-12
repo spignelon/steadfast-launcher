@@ -2,7 +2,6 @@ package app.steadfast.launcher.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -41,15 +40,22 @@ fun PendingControls(vm: AppViewModel, p: PendingApp, now: Stamp, modifier: Modif
     val phase = CoolingOffPolicy.phase(p, now)
     Column(modifier.fillMaxWidth()) {
         if (showStatus) Text(pendingStatus(p, now), color = c.textDim, fontSize = 14.sp, lineHeight = 20.sp)
-        // Wraps onto a second line when a theme's wide capitals leave no room (the last button used to be cut off).
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.padding(top = if (showStatus) 8.dp else 0.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (phase == Phase.READY) PillButton("Confirm", { vm.confirmPending(p.id) }, small = true)
-            if (phase == Phase.WAITING || phase == Phase.READY) PillButton("Start over", { vm.resetPending(p.id) }, filled = false, small = true)
-            PillButton("Cancel", { vm.cancelPending(p.id) }, filled = false, small = true)
-        }
+        PendingButtons(
+            phase, Modifier.padding(top = if (showStatus) 8.dp else 0.dp),
+            onConfirm = { vm.confirmPending(p.id) }, onStartOver = { vm.resetPending(p.id) }, onCancel = { vm.cancelPending(p.id) },
+        )
+    }
+}
+
+/** The buttons that apply in [phase]. They wrap onto a second line when a theme's wide capitals leave no room. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun PendingButtons(phase: Phase, modifier: Modifier = Modifier, onConfirm: () -> Unit, onStartOver: () -> Unit, onCancel: () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (phase == Phase.READY) PillButton("Confirm", onConfirm, small = true)
+        if (phase == Phase.WAITING || phase == Phase.READY) PillButton("Start over", onStartOver, filled = false, small = true)
+        PillButton("Cancel", onCancel, filled = false, small = true)
     }
 }
