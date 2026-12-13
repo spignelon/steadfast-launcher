@@ -39,6 +39,15 @@ On setup you either pick a **number** of apps (3 to 30) or **just pick the apps 
 
 Search only finds apps already on your home screen, and a backup restore can't be used to sneak apps in: anything it would add becomes a normal waiting request.
 
+## App guard and usage timer (optional)
+
+Two extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). Both are off until you choose them.
+
+- **App guard** closes any app that isn't one of yours the moment it opens, wherever it was opened from: the Play Store's Open button, an assistant, a notification or the recent apps. Your home apps (focus mode hiding included), your clock, calendar, weather and gesture apps are allowed, and so is anything you open from Steadfast itself. Settings, the phone, keyboards and file pickers are never closed. It is strict by default; an optional switch lets one of your apps open a sign-in or payment page of another app.
+- **Floating timer** is a small clock that floats over the apps you pick and counts how long you used that app today. Drag it anywhere, change its colour, and choose when a new day starts (for example 4:00 am if you sleep at 3).
+
+The service only hears that a window opened, so it knows which app is in front. It cannot read your screen, your messages or what you type, and nothing leaves your phone. On Android 13 and later, an app installed from a file has to be allowed under "restricted settings" first (App info, three dots); Steadfast explains this when you turn it on. The guard only closes things when Steadfast is your home app.
+
 ## Features
 
 **Home**
@@ -48,6 +57,7 @@ Search only finds apps already on your home screen, and a backup restore can't b
 - **Profiles** such as Work, Personal or Trading, each with its own apps, limit and focus list. Switch with chips on the home screen, or by a day-and-time schedule
 - **Mindful pause**: an optional 5, 10 or 30 second breathing countdown before chosen apps open
 - Rename any app from its long-press menu
+- **App guard** and a **floating usage timer** (optional, Accessibility permission): close apps you didn't choose, and see today's time on the apps you pick
 - **Web apps and shortcuts**: add a site from your browser ("Add to Home screen" or "Install app") while Steadfast is your home app and it offers to keep it in Choose your apps. It then follows the same rules as any other app
 
 **Gestures**
@@ -96,7 +106,7 @@ Or, in Obtainium choose Add App and paste `https://github.com/spignelon/steadfas
 
 ## Privacy
 
-Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to Open-Meteo. There are no accounts, ads or analytics, and the app doesn't need the broad `QUERY_ALL_PACKAGES` permission. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time.
+Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to Open-Meteo. There are no accounts, ads or analytics, and the app doesn't need the broad `QUERY_ALL_PACKAGES` permission. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time. The optional app guard and usage timer use the Accessibility permission only to learn which app is in front: they cannot read the screen, and the time you spend in apps is stored only on your phone.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

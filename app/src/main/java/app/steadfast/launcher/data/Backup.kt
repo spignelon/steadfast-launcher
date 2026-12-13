@@ -50,6 +50,7 @@ object BackupCodec {
     const val MAX_PROFILES = 6
     const val MIN_LIMIT = 3
     const val MAX_LIMIT = 30
+    const val MAX_TIMER_APPS = 500
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
 
@@ -86,6 +87,12 @@ object BackupCodec {
             profiles = profiles, activeProfile = active, cards = cards, pending = pending,
             scheduleApplied = null, // let the schedule decide afresh on this device
             home = s.home.copy(listSizeSp = s.home.listSizeSp.coerceIn(12, 60), listSpacingDp = s.home.listSpacingDp.coerceIn(0, 40)),
+            guard = s.guard.copy(
+                dayStartMin = s.guard.dayStartMin.coerceIn(0, 24 * 60 - 1),
+                timerX = s.guard.timerX.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
+                timerY = s.guard.timerY.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.25f,
+                timerPkgs = s.guard.timerPkgs.take(MAX_TIMER_APPS).toSet(),
+            ),
         )
     }
 
@@ -175,8 +182,13 @@ object BackupCodec {
             if (r.slot != Slot.HOME && pending.any { it.slot == r.slot }) continue
             pending = CoolingOffPolicy.request(pending, r.slot, r.app, r.profileId, now, r.id)
         }
+        // The guard can only get stricter through a restore: it can be switched on, never off, and hand-offs can't be switched on.
+        val guard = clean.guard.copy(
+            closeOthers = current.guard.closeOthers || clean.guard.closeOthers,
+            allowHandoffs = current.guard.allowHandoffs && clean.guard.allowHandoffs,
+        )
         return clean.copy(
-            onboarded = true, profiles = profiles, theme = theme, gestures = gestures,
+            onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard,
             clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending,
         )
     }

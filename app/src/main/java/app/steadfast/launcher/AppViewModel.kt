@@ -59,7 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -400,6 +400,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Starts a system intent, telling the user when nothing can handle it. */
     fun launchOrToast(intent: Intent, failure: String) {
+        app.steadfast.launcher.guard.GuardAccess.noteLaunch()
         val ok = runCatching { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         if (!ok) toast(failure)
     }
@@ -545,10 +546,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelEmergencyUnlock() = updateProfile { p -> p.copy(lock = p.lock?.copy(emergency = null)) }
 
+    // ---- app guard and floating timer ----
+
+    /** How long each app has been used today (kept by the accessibility service). */
+    val usage: StateFlow<app.steadfast.launcher.guard.UsageDay> =
+        container.usage.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.steadfast.launcher.guard.UsageDay())
+
+    fun updateGuard(f: (app.steadfast.launcher.model.GuardSettings) -> app.steadfast.launcher.model.GuardSettings) =
+        update { it.copy(guard = f(it.guard)) }
+
+    fun setTimerApp(pkg: String, on: Boolean) = updateGuard { it.copy(timerPkgs = if (on) it.timerPkgs + pkg else it.timerPkgs - pkg) }
+
     /** [limit] null = "no count": the apps you picked are the ones, and more can only come through the delay. */
-    fun finishOnboarding(limit: Int?, apps: List<AppRef>) = update { s ->
+    fun finishOnboarding(limit: Int?, apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null) = update { s ->
         s.copy(
             onboarded = true,
+            guard = guard?.let { g -> if (g.timer && g.timerPkgs.isEmpty()) g.copy(timerPkgs = apps.filter { !it.isShortcut }.mapTo(HashSet()) { it.pkg }) else g } ?: s.guard,
             profiles = s.profiles.map {
                 if (it.id == s.activeProfile) it.copy(limit = limit ?: maxOf(apps.size, 1), unlimited = limit == null, apps = apps, lock = LimitLock(changed = now())) else it
             },

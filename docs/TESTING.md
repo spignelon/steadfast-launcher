@@ -31,6 +31,29 @@ Use an emulator, not your own phone.
   already waiting is never replaced, and everything new starts its full wait at the moment of the restore.
 - Reading any text, however damaged, returns a result and never throws.
 
+## The app guard and usage timer
+
+The rules are plain Kotlin in `app/src/main/.../guard` so they are tested without a phone:
+
+- `GuardPolicy` (who is chosen, what is closed, the launch pass, hand-offs): `GuardPolicyTest`, and `GuardInvariantsTest` runs
+  random event streams to check that only an unchosen, launchable activity is ever closed and a pass is used once.
+- `DayWindow` and `UsageDay` (when "today" starts, splitting time across the day start, DST and time zone changes, the clock
+  moving back): `DayWindowTest`, `UsageDayTest` and the same invariants on random zones and start times.
+- Backup rules for the new settings (a restore can only make the guard stricter): `GuardBackupTest`.
+- On a device: `TimerBubbleTest` (drag, edges, readable text colour) and `StayOnTrackTest` (the onboarding switches).
+
+The service itself only runs once the user switches it on in Accessibility settings, so it is checked by hand on an emulator
+before a release. With the debug build as the home app and the service on (`adb shell settings put secure
+enabled_accessibility_services app.steadfast.launcher.debug/app.steadfast.launcher.guard.GuardService`), the debug build logs
+every decision under the tag `SteadfastGuard` (`adb logcat -s SteadfastGuard`):
+
+1. Open an app you didn't choose (`adb shell monkey -p <package> -c android.intent.category.LAUNCHER 1`): it closes within
+   about a second and a toast names it. Chosen apps, Settings, the dialer and apps opened from the Steadfast home screen open.
+2. With another home app set, nothing is closed.
+3. With the timer on for an app: it shows and counts, hides on the home screen and on the lock screen, keeps its place after a
+   drag, and starts again at zero when the clock passes the "new day starts at" time (`adb root`, then
+   `settings put global auto_time 0` and `date MMDDhhmmYYYY.ss`).
+
 ## What is not covered
 
 Coverage from the unit tests is high for the logic packages (`data`, `model`, `timer`) and near zero for the Compose screens,

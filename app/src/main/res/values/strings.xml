@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Steadfast</string>
     <string name="lock_admin_description">Lets Steadfast turn the screen off for the lock gesture. It cannot do anything else.</string>
+    <string name="guard_service_description">Steadfast uses this to see which app is in front. It closes apps you didn\'t choose and shows the usage timer, if you turned those on. It cannot read what is on your screen, and nothing leaves your phone.</string>
 </resources>

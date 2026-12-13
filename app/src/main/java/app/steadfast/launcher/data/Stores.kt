@@ -1,6 +1,7 @@
 package app.steadfast.launcher.data
 
 import android.content.Context
+import app.steadfast.launcher.guard.UsageDay
 import app.steadfast.launcher.model.NoteList
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.TaskList
@@ -35,4 +36,11 @@ class WeatherStore(context: Context) {
     private val store = JsonStore(context, "weather", WeatherSnapshot.serializer(), WeatherSnapshot())
     val data get() = store.data
     suspend fun update(transform: (WeatherSnapshot) -> WeatherSnapshot) = store.update(transform)
+}
+
+/** How long each app was used today, kept by the optional accessibility service. Never leaves the phone. */
+class UsageStore(context: Context) {
+    private val store = JsonStore(context, "usage", UsageDay.serializer(), UsageDay())
+    val data get() = store.data
+    suspend fun update(transform: (UsageDay) -> UsageDay) = store.update(transform)
 }
