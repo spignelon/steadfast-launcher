@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import app.steadfast.launcher.model.LimitLock
@@ -584,8 +585,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // ---- Safe web ----
 
     /** Switches Safe web on once its method works (the filter is running, or Private DNS shows the right host). No-op when it is already on. */
-    fun enableSafeWeb(level: SafeWebLevel, method: SafeWebMethod) =
-        update { s -> s.copy(safeWeb = SafeWebPolicy.enable(s.safeWeb, level, method)) }
+    fun enableSafeWeb(level: SafeWebLevel, method: SafeWebMethod, strict: Boolean = false) =
+        update { s -> s.copy(safeWeb = SafeWebPolicy.enable(s.safeWeb, level, method, strict)) }
 
     /** A stronger setting (family-friendly level, local filter) takes effect at once; a weaker one is refused here and must be requested. */
     fun tightenSafeWeb(f: (SafeWebSettings) -> SafeWebSettings): Boolean {
@@ -612,7 +613,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         update { s -> s.copy(safeWeb = SafeWebPolicy.confirm(s.safeWeb, id, t)) }
         val ctx = getApplication<Application>()
         if (!after.enabled || after.method != SafeWebMethod.LOCAL_VPN) app.steadfast.launcher.safeweb.SafeWebController.stop(ctx)
-        if (!after.strict) app.steadfast.launcher.safeweb.SafeWebStrict.release(ctx)
+        val keepFilter = after.enabled && after.method == SafeWebMethod.LOCAL_VPN
+        if (!after.strict) {
+            app.steadfast.launcher.safeweb.SafeWebStrict.release(ctx, keepVpn = keepFilter)
+            // Giving up the device-owner role can take Android's always-on VPN with it: make sure the filter is back.
+            if (keepFilter) viewModelScope.launch {
+                delay(1500)
+                if (!app.steadfast.launcher.safeweb.SafeWebState.running.value) app.steadfast.launcher.safeweb.SafeWebController.start(ctx)
+            }
+        }
         return true
     }
 

@@ -94,14 +94,15 @@ object SafeWebStrict {
     }
 
     /** Takes Strict away: restrictions lifted, then the device-owner role given up. Does nothing when Steadfast isn't the device owner. */
-    fun release(context: Context) {
+    fun release(context: Context, keepVpn: Boolean = false) {
         if (!isDeviceOwner(context)) return
         val d = dpm(context); val a = admin(context)
         step("lift restrictions") {
             (RESTRICTIONS + UserManager.DISALLOW_DEBUGGING_FEATURES).forEach { runCatching { d.clearUserRestriction(a, it) } }
         }
         step("uninstall") { d.setUninstallBlocked(a, context.packageName, false) }
-        step("always-on vpn") { if (Build.VERSION.SDK_INT >= 24) d.setAlwaysOnVpnPackage(a, null, false) }
+        // The filter keeps running (and Android keeps starting it) when it is still the way Safe web works.
+        step("always-on vpn") { if (Build.VERSION.SDK_INT >= 24 && !keepVpn) d.setAlwaysOnVpnPackage(a, null, false) }
         step("home") { d.clearPackagePersistentPreferredActivities(a, context.packageName) }
         step("chrome") { for (pkg in CHROME) d.setApplicationRestrictions(a, pkg, Bundle()) }
         step("private dns") { if (Build.VERSION.SDK_INT >= 29) d.setGlobalPrivateDnsModeOpportunistic(a) }

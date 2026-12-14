@@ -38,6 +38,7 @@ import app.steadfast.launcher.model.SafeWebLevel
 import app.steadfast.launcher.model.SafeWebMethod
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.Stamp
+import app.steadfast.launcher.safeweb.PrivateDnsCheck
 import app.steadfast.launcher.safeweb.SafeWebController
 import app.steadfast.launcher.safeweb.SafeWebState
 import app.steadfast.launcher.safeweb.SafeWebStrict
@@ -72,7 +73,7 @@ internal fun strengthText(s: SafeWebPolicy.Strength): String = when (s) {
 }
 
 /** What the setup is waiting for after the user chose a method. */
-private enum class Wait { NONE, VPN, DNS }
+private enum class Wait { NONE, VPN, DNS, UPGRADE }
 
 @Composable
 fun SafeWebPage(vm: AppViewModel, s: Settings) {
@@ -94,6 +95,7 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
     var power by remember { mutableStateOf(false) }
     // what is waiting to be switched on after the VPN is allowed, when Safe web is already on (changing method to the filter)
     var switchToVpn by remember { mutableStateOf(false) }
+    var upgradeStatus by remember { mutableStateOf(PrivateDnsStatus.UNKNOWN) }
 
     var deviceOwner by remember { mutableStateOf(SafeWebStrict.isDeviceOwner(context)) }
     var secure by remember { mutableStateOf(SafeWebStrict.canWriteSecureSettings(context)) }
@@ -121,16 +123,27 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
             val ok = kotlinx.coroutines.withTimeoutOrNull(15_000) { SafeWebState.running.first { it } } != null
             if (ok) {
                 if (switchToVpn) vm.tightenSafeWeb { it.copy(method = SafeWebMethod.LOCAL_VPN, level = maxOf(it.level, level)) }
-                else vm.enableSafeWeb(level, SafeWebMethod.LOCAL_VPN)
+                else vm.enableSafeWeb(level, SafeWebMethod.LOCAL_VPN, strict = SafeWebStrict.isDeviceOwner(context))
             } else Toast.makeText(context, "The filter didn't start. Try again.", Toast.LENGTH_LONG).show()
             switchToVpn = false; waiting = Wait.NONE
+        }
+        if (waiting == Wait.UPGRADE) {
+            val host = SafeWebPolicy.privateDnsHost(SafeWebLevel.FAMILY)
+            if (secure) SafeWebStrict.setPrivateDns(context, host)
+            while (true) {
+                upgradeStatus = PrivateDnsCheck.status(context, host)
+                if (upgradeStatus == PrivateDnsStatus.OK) {
+                    vm.tightenSafeWeb { it.copy(level = SafeWebLevel.FAMILY) }; waiting = Wait.NONE; break
+                }
+                delay(1500)
+            }
         }
         if (waiting == Wait.DNS) {
             val host = SafeWebPolicy.privateDnsHost(level)
             if (secure) SafeWebStrict.setPrivateDns(context, host)
             while (true) {
                 app.safeWebMonitor.refreshPrivateDns()
-                if (app.safeWebMonitor.privateDns.value == PrivateDnsStatus.OK) { vm.enableSafeWeb(level, SafeWebMethod.PRIVATE_DNS); waiting = Wait.NONE; break }
+                if (app.safeWebMonitor.privateDns.value == PrivateDnsStatus.OK) { vm.enableSafeWeb(level, SafeWebMethod.PRIVATE_DNS, strict = SafeWebStrict.isDeviceOwner(context)); waiting = Wait.NONE; break }
                 delay(1500)
             }
         }
@@ -184,7 +197,15 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
                     SettingRow("Switch to adult sites only", "Weaker. Takes 7 days.", onClick = { asking = SafeWebChange.LEVEL_ADULT_ONLY }.takeIf { SafeWebPolicy.find(sw, SafeWebChange.LEVEL_ADULT_ONLY) == null })
                 } else {
                     SettingRow("Adult sites only", "Searching and YouTube are left alone.")
-                    SettingRow("Make it family-friendly", "Stronger. Takes effect at once.", onClick = { level = SafeWebLevel.FAMILY; vm.tightenSafeWeb { it.copy(level = SafeWebLevel.FAMILY) } })
+                    if (sw.method == SafeWebMethod.LOCAL_VPN)
+                        SettingRow("Make it family-friendly", "Stronger. Takes effect at once.", onClick = { vm.tightenSafeWeb { it.copy(level = SafeWebLevel.FAMILY) } })
+                    else if (waiting != Wait.UPGRADE)
+                        SettingRow("Make it family-friendly", "Stronger. Needs Private DNS changed to ${SafeWebPolicy.HOST_FAMILY}.", onClick = { waiting = Wait.UPGRADE })
+                    else {
+                        // The family level uses another Private DNS host: it is switched on once Android shows that host.
+                        PrivateDnsSteps(SafeWebLevel.FAMILY, upgradeStatus, secure, ::copy, true, hostLevel = SafeWebLevel.FAMILY)
+                        Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) { PillButton("Not now", { waiting = Wait.NONE }, filled = false, small = true) }
+                    }
                 }
 
                 SectionLabel("How it runs")
@@ -240,7 +261,8 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
             if (kind != null) {
                 Text(safeWebChangeTitle(kind) + "?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                 Text(
-                    "This makes Safe web weaker, so it waits 7 days. After that you can confirm it, and until then you can cancel it. Asking again doesn't restart the wait.",
+                    "This makes Safe web weaker, so it waits 7 days. After that you can confirm it, and until then you can cancel it. Asking again doesn't restart the wait." +
+                        if (kind == SafeWebChange.LEVEL_ADULT_ONLY && sw.method == SafeWebMethod.PRIVATE_DNS) " Once it is confirmed, Private DNS must be changed to ${SafeWebPolicy.HOST_ADULT_ONLY}." else "",
                     color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -258,10 +280,10 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
             )
             Text("Self-healing", color = p.text, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
             Text("Steadfast can set Private DNS itself and switches its accessibility permission back on the moment it is turned off. Works with accounts on the phone.", color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp))
-            CommandBox(SafeWebStrict.grantCommand(context)) { copy(it) }
+            CommandBox(SafeWebStrict.grantCommand(context), onCopy = { copy(it) })
             Text("Strict", color = p.text, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
             Text("Android itself blocks changing Private DNS or VPN settings, uninstalling Steadfast, safe mode, adding users and a factory reset from Settings. Android only allows this on a phone with no accounts on it: remove them first and add them back afterwards.", color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp))
-            CommandBox(SafeWebStrict.ownerCommand(context)) { copy(it) }
+            CommandBox(SafeWebStrict.ownerCommand(context), onCopy = { copy(it) })
             Text("Leaving Strict later takes 7 days from the Safe web page.", color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
             Spacer(Modifier.height(6.dp))
             PillButton("Done", { power = false }, filled = false, modifier = Modifier.fillMaxWidth())
@@ -270,9 +292,9 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
 }
 
 @Composable
-private fun CommandBox(text: String, onCopy: (String) -> Unit) {
+private fun CommandBox(text: String, indent: androidx.compose.ui.unit.Dp = 8.dp, onCopy: (String) -> Unit) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = indent, vertical = 6.dp)) {
         Text(text, color = p.text, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.padding(vertical = 6.dp))
         PillButton("Copy", { onCopy(text) }, filled = false, small = true)
     }
@@ -280,11 +302,11 @@ private fun CommandBox(text: String, onCopy: (String) -> Unit) {
 
 /** Steps to set Private DNS by hand, with the live result. */
 @Composable
-private fun PrivateDnsSteps(level: SafeWebLevel, status: PrivateDnsStatus, secure: Boolean, onCopy: (String) -> Unit, checking: Boolean) {
+private fun PrivateDnsSteps(level: SafeWebLevel, status: PrivateDnsStatus, secure: Boolean, onCopy: (String) -> Unit, checking: Boolean, hostLevel: SafeWebLevel = level) {
     val context = LocalContext.current
-    val host = SafeWebPolicy.privateDnsHost(level)
+    val host = SafeWebPolicy.privateDnsHost(hostLevel)
     Note("1. Copy the name below.\n2. Open Network settings, then Private DNS (often under Advanced or Connections).\n3. Choose \"Private DNS provider hostname\", paste the name and save.")
-    CommandBox(host, onCopy)
+    CommandBox(host, 24.dp, onCopy)
     Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
         PillButton("Open network settings", {
             val tries = listOf(Intent("android.settings.PRIVATE_DNS_SETTINGS"), Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS), Intent(AndroidSettings.ACTION_SETTINGS))
