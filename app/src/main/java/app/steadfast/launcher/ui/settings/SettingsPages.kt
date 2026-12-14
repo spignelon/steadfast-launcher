@@ -411,14 +411,14 @@ fun AboutPage(vm: AppViewModel) {
             Text("PRIVACY", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Your apps, tasks and notes stay on this device. The only network use is the optional weather line, which sends the place you chose (or your approximate location) to Open-Meteo.",
+                "Your apps, tasks and notes stay on this device. The only network use is the optional weather line, which sends the place you chose (or your approximate location) to Open-Meteo. The optional Safe web filter looks only at site names, on this phone; the lookups it lets through go to your network's usual DNS server (or the Private DNS provider you chose).",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
             )
             Spacer(Modifier.height(22.dp))
             Text("CREDITS", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Weather and air quality data by Open-Meteo.com, licensed CC BY 4.0.\n\nFonts, each under the SIL Open Font License 1.1: Inter, Space Grotesk, JetBrains Mono, Fraunces and Caveat. Their licence texts ship inside the app.\n\nThemes you import are yours: they live only on this phone, and their art belongs to whoever made it.",
+                "Weather and air quality data by Open-Meteo.com, licensed CC BY 4.0.\n\nSafe web's list of adult sites comes from StevenBlack/hosts (MIT, with two CC BY 4.0 sources) and its DNS code uses dnsjava (BSD-3-Clause). Full notices are in the project's THIRD_PARTY_NOTICES file.\n\nFonts, each under the SIL Open Font License 1.1: Inter, Space Grotesk, JetBrains Mono, Fraunces and Caveat. Their licence texts ship inside the app.\n\nThemes you import are yours: they live only on this phone, and their art belongs to whoever made it.",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
             )
         }

@@ -124,6 +124,8 @@ object BackupCodec {
                 onboarded = true, theme = theme,
                 profiles = clean.profiles.map { it.copy(lock = LimitLock(changed = now)) },
                 pending = clean.pending.map { it.copy(requestedAt = now, confirmedAt = null) },
+                // Safe web comes back as it was, waits start again from now, and Strict is the device's own state, not a file's.
+                safeWeb = clean.safeWeb.copy(strict = false, pending = clean.safeWeb.pending.map { it.copy(requestedAt = now) }),
             )
         }
 

@@ -7,7 +7,7 @@ Builds app/src/main/assets/safeweb/porn.bin from StevenBlack's "porn only" hosts
 The file holds a list of 64-bit FNV-1a hashes (signed, sorted ascending) of the blocked domains (see DomainFilter.kt for the reader).
 A listed domain blocks itself and every subdomain, so entries that already have a listed parent are dropped.
 
-Source: https://github.com/StevenBlack/hosts (MIT; the porn extension also credits two CC BY 4.0 lists, see NOTICE).
+Source: https://github.com/StevenBlack/hosts (MIT; the porn extension also credits two CC BY 4.0 lists, see THIRD_PARTY_NOTICES.md).
 """
 import re, struct, sys, collections
 

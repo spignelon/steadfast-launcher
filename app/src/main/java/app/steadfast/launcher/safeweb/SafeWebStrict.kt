@@ -46,12 +46,12 @@ object SafeWebStrict {
 
     /** What Android refuses to the user while Strict is on. */
     internal val RESTRICTIONS: List<String> = buildList {
-        add(UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
+        if (Build.VERSION.SDK_INT >= 29) add(UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
         add(UserManager.DISALLOW_CONFIG_VPN)
         add(UserManager.DISALLOW_SAFE_BOOT)
         add(UserManager.DISALLOW_ADD_USER)
         add(UserManager.DISALLOW_FACTORY_RESET)
-        add(UserManager.DISALLOW_CONFIG_DATE_TIME) // the 7-day waits follow the clock after a restart
+        if (Build.VERSION.SDK_INT >= 28) add(UserManager.DISALLOW_CONFIG_DATE_TIME) // the 7-day waits follow the clock after a restart
         add(UserManager.DISALLOW_MODIFY_ACCOUNTS)
     }
 
@@ -74,10 +74,8 @@ object SafeWebStrict {
             }
         }
         step("always-on vpn") {
-            if (Build.VERSION.SDK_INT >= 24) {
-                if (s.method == SafeWebMethod.LOCAL_VPN) d.setAlwaysOnVpnPackage(a, context.packageName, false)
-                else d.setAlwaysOnVpnPackage(a, null, false)
-            }
+            if (s.method == SafeWebMethod.LOCAL_VPN) d.setAlwaysOnVpnPackage(a, context.packageName, false)
+            else d.setAlwaysOnVpnPackage(a, null, false)
         }
         step("home") {
             val f = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
@@ -102,7 +100,7 @@ object SafeWebStrict {
         }
         step("uninstall") { d.setUninstallBlocked(a, context.packageName, false) }
         // The filter keeps running (and Android keeps starting it) when it is still the way Safe web works.
-        step("always-on vpn") { if (Build.VERSION.SDK_INT >= 24 && !keepVpn) d.setAlwaysOnVpnPackage(a, null, false) }
+        step("always-on vpn") { if (!keepVpn) d.setAlwaysOnVpnPackage(a, null, false) }
         step("home") { d.clearPackagePersistentPreferredActivities(a, context.packageName) }
         step("chrome") { for (pkg in CHROME) d.setApplicationRestrictions(a, pkg, Bundle()) }
         step("private dns") { if (Build.VERSION.SDK_INT >= 29) d.setGlobalPrivateDnsModeOpportunistic(a) }
