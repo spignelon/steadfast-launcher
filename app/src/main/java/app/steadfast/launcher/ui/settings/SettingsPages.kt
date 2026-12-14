@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.Route
-import app.steadfast.launcher.data.LimitLockPolicy
+import app.steadfast.launcher.data.CoolingOffPolicy
 import app.steadfast.launcher.ui.cards.title
 import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.ClockStyle
@@ -72,8 +72,8 @@ import app.steadfast.launcher.ui.theme.SIcons
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** "5 of 8 apps", or "5 apps" when the profile has no count. */
-fun Profile.countLabel(): String = if (unlimited) "${apps.size} apps" else "${apps.size} of $limit apps"
+/** "5 apps". */
+fun Profile.countLabel(): String = if (apps.size == 1) "1 app" else "${apps.size} apps"
 
 private fun Slot.title(): String = when (this) {
     Slot.HOME -> "Home app"
@@ -107,7 +107,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SectionLabel("Home")
         SettingRow("Home apps", s.profile.countLabel(), onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Arrange home apps", "Drag to change the order", onClick = { vm.push(Route.ARRANGE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
-        SettingRow("App limit", if (s.profile.unlimited) "No limit set" else "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Wait for new apps", "${CoolingOffPolicy.waitLabel(s.addWaitHours)} · can only be made longer", onClick = { vm.push(Route.ADD_WAIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Gestures", "Swipes, double tap, lock screen", onClick = { vm.push(Route.GESTURES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Weather", if (s.weather.enabled && s.weather.hasPlace) "On · ${s.weather.place}" else "Temperature and air quality", onClick = { vm.push(Route.WEATHER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
@@ -118,7 +118,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SettingRow("Cards & layout", "Tasks, notes, timer", onClick = { vm.push(Route.CARDS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("All notes", onClick = { vm.push(Route.NOTES_LIST) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         if (s.pending.isNotEmpty()) {
-            SectionLabel("Waiting to arrive")
+            SectionLabel("Waiting to be added")
             val now by rememberStampNow(vm, 1000)
             s.pending.forEach { w ->
                 val where = if (w.slot == Slot.HOME) (s.profiles.firstOrNull { it.id == w.profileId }?.name ?: "Home") else w.slot.title()
@@ -158,13 +158,13 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false)
             val waiting = s.pending.filter { it.slot == Slot.HOME && it.profileId == s.profile.id }
             val onHomeKeys = s.profile.apps.mapTo(HashSet()) { it.key }
             Text(
-                "A new app takes 7 days, then you confirm, then 3 more days. Removing one is instant.",
+                "A new app can be added after ${CoolingOffPolicy.waitLabel(s.addWaitHours)}. Then you decide: add it or decline it. Removing one is instant.",
                 color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
             AppPicker(
-                installed, s.profile.apps, if (s.profile.unlimited) null else s.profile.limit,
+                installed, s.profile.apps,
                 onToggle = { ref -> if (ref.key in onHomeKeys) vm.removeHomeApp(ref) else vm.requestHomeApp(ref) },
-                modifier = Modifier.weight(1f), vm = vm, pending = waiting, pendingCount = waiting.size,
+                modifier = Modifier.weight(1f), vm = vm, pending = waiting,
             )
         } else {
             Text(
@@ -172,66 +172,6 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false)
                 color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
             ArrangeList(s.profile.apps, onMove = { from, to -> vm.moveHomeApp(from, to - from) }, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-fun LimitPage(vm: AppViewModel, s: Settings) {
-    val p = LocalPalette.current
-    val profile = s.profile
-    // Re-evaluate every second so countdowns tick.
-    val now by produceState(vm.now()) { while (true) { value = vm.now(); delay(1000) } }
-    val remaining = LimitLockPolicy.remainingMs(profile.lock, now)
-    val emergency = LimitLockPolicy.emergencyRemainingMs(profile.lock, now)
-    val canRaise = LimitLockPolicy.canRaiseNow(profile.lock, now)
-
-    PageScaffold("App limit", onBack = { vm.pop() }) {
-        if (profile.unlimited) {
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No limit", color = p.text, fontSize = 48.sp, fontWeight = FontWeight.ExtraLight)
-                Text("Using ${profile.apps.size} apps", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
-            }
-            Text(
-                "You chose your own apps without a count. New apps still wait 7 days, then 3 more. You can set a limit if you want one; it can't be switched back to none.",
-                color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-            )
-            Box(Modifier.padding(horizontal = 24.dp)) { PillButton("Set a limit of ${maxOf(profile.apps.size, 1)}", onClick = { vm.setLimit(maxOf(profile.apps.size, 1)) }) }
-            return@PageScaffold
-        }
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                CircleIconButton("M5 12h14", onClick = { vm.setLimit(profile.limit - 1) }, size = 60.dp, active = false, description = "Lower the limit")
-                Text("${profile.limit}", color = p.text, fontSize = 80.sp, fontWeight = FontWeight.ExtraLight, modifier = Modifier.width(120.dp), textAlign = TextAlign.Center)
-                CircleIconButton(SIcons.Plus, onClick = { vm.setLimit(profile.limit + 1) }, size = 60.dp, description = "Raise the limit")
-            }
-            Text("Using ${profile.apps.size} of ${profile.limit}", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
-        }
-        SectionLabel("Lock")
-        if (!canRaise) {
-            val total = 7L * 24 * 3600 * 1000
-            val fraction = (1f - remaining.toFloat() / total).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).height(6.dp).clip(LocalLook.current.bar(3.dp)).background(p.text.copy(alpha = 0.1f))) {
-                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(LocalLook.current.bar(3.dp)).background(p.accent))
-            }
-        }
-        SettingRow(
-            if (canRaise) "You can raise the limit" else "Raising is locked",
-            if (canRaise) "Raising once will lock it again for 7 days." else "${formatDuration(remaining)} until you can add more apps. Lowering is always allowed.",
-        )
-        if (!canRaise || emergency != null) {
-            SectionLabel("Emergency unlock")
-            when {
-                emergency == null -> {
-                    SettingRow("Need more apps right now?", "Starts a 10-minute wait. Use it for real needs, not impulse.")
-                    Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { PillButton("Start emergency unlock", onClick = vm::startEmergencyUnlock, filled = false) }
-                }
-                emergency > 0 -> {
-                    SettingRow("Unlocking in ${formatDuration(emergency)}", "Take a breath. Do you really need another app?")
-                    Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { PillButton("Cancel", onClick = vm::cancelEmergencyUnlock, filled = false) }
-                }
-                else -> SettingRow("Unlocked", "Use the + button above to raise your limit once.")
-            }
         }
     }
 }
@@ -450,6 +390,37 @@ fun CardsPage(vm: AppViewModel, s: Settings) {
                     CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, 1) }, size = 40.dp, description = "Move card down")
                 }
             }
+        }
+    }
+}
+
+/** How long a new app waits before it can be added. It can be made longer here, a day or a week at a time, never shorter. */
+@Composable
+fun AddWaitPage(vm: AppViewModel, s: Settings) {
+    val p = LocalPalette.current
+    val cur = CoolingOffPolicy.cleanWaitHours(s.addWaitHours)
+    PageScaffold("Wait for new apps", onBack = { vm.pop() }) {
+        Text(
+            "When you add an app, or pick one for the clock, calendar, weather or a gesture, you wait this long. Then you get a notification " +
+                "and can add it or decline it. Nothing is added by itself. Removing an app is instant. A request already waiting keeps the wait it was made with.",
+            color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        SectionLabel("Now")
+        Text(CoolingOffPolicy.waitLabel(cur), color = p.text, fontSize = 34.sp, fontWeight = FontWeight.ExtraLight, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        Text("The shortest is 2 days, the longest 30.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp))
+        if (cur < CoolingOffPolicy.MAX_WAIT_HOURS) {
+            SectionLabel("Make it longer")
+            val day = CoolingOffPolicy.STEP_HOURS
+            ChoiceChips(
+                listOf(
+                    (cur + day) to "One more day",
+                    minOf(cur + 7 * day, CoolingOffPolicy.MAX_WAIT_HOURS) to "A week more",
+                ).distinctBy { it.first },
+                -1, { vm.raiseAddWait(it) },
+            )
+            Text("This takes effect at once and can't be shortened again.", color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        } else {
+            Text("This is the longest wait.", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
     }
 }

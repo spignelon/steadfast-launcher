@@ -42,29 +42,24 @@ import app.steadfast.launcher.ui.theme.SIcons
 import kotlinx.coroutines.delay
 
 /**
- * Searchable checklist of every installed app. [limit] caps how many can be selected (null = no cap).
+ * Searchable checklist of every installed app.
  *
- * With [vm] set (the settings page), tapping an unselected app asks for it to be added after the 7 + 3 day delay
+ * With [vm] set (the settings page), tapping an unselected app asks for it to be added after the wait
  * and rows show the state of waiting requests. Without it (first-time setup) selection is immediate.
  */
 @Composable
 fun AppPicker(
     all: List<AppRef>,
     selected: List<AppRef>,
-    limit: Int?,
     onToggle: (AppRef) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: androidx.compose.ui.unit.Dp = 24.dp,
     vm: app.steadfast.launcher.AppViewModel? = null,
     pending: List<app.steadfast.launcher.model.PendingApp> = emptyList(),
-    pendingCount: Int = 0,
 ) {
     val p = LocalPalette.current
-    val haptic = LocalHapticFeedback.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
-    var flashLimit by remember { mutableStateOf(false) }
-    LaunchedEffect(flashLimit) { if (flashLimit) { delay(1400); flashLimit = false } }
     val selectedKeys = remember(selected) { selected.mapTo(HashSet()) { it.key } }
     val shown = remember(all, query) {
         if (query.isBlank()) all else all.mapNotNull { a -> Fuzzy.score(a.label, query).takeIf { it >= 0 }?.let { a to it } }.sortedByDescending { it.second }.map { it.first }
@@ -72,7 +67,6 @@ fun AppPicker(
     val pendingByKey = remember(pending) { pending.associateBy { it.app.key } }
     val now = if (vm != null && pending.isNotEmpty()) rememberStampNow(vm, 1000).value else null
     var expanded by remember { mutableStateOf<String?>(null) }
-    val counterColor by animateColorAsState(if (flashLimit) LocalLook.current.danger else p.accent, label = "counter")
 
     Column(modifier) {
         Row(
@@ -90,14 +84,10 @@ fun AppPicker(
                 }
             }
             Text(
-                if (limit == null) "${selected.size} selected" else "${selected.size + pendingCount}/$limit", color = counterColor, fontSize = 20.sp, fontWeight = FontWeight.Medium,
+                "${selected.size} selected", color = p.accent, fontSize = 20.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 16.dp),
             )
         }
-        if (flashLimit) Text(
-            "Your home is full. Remove an app first.", color = LocalLook.current.danger, fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
-        )
         if (shown.isEmpty()) Text(
             if (query.isBlank()) "No apps found." else "No apps match \u201c${query.trim()}\u201d.",
             color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
@@ -115,10 +105,6 @@ fun AppPicker(
                         ) {
                             when {
                                 waiting != null -> expanded = if (expanded == ref.key) null else ref.key
-                                !on && limit != null && selected.size + pendingCount >= limit -> {
-                                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
-                                    flashLimit = true
-                                }
                                 else -> onToggle(ref)
                             }
                         }.padding(horizontal = 24.dp, vertical = 12.dp),

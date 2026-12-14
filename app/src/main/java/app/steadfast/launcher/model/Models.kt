@@ -10,7 +10,7 @@ data class AppRef(val pkg: String, val cls: String, val user: Long, val label: S
     /**
      * A pinned shortcut (a web app added from a browser, "Add to Home screen") is not an installed app. It is stored as an
      * AppRef whose [cls] is "shortcut:<id>" and [pkg] is the app that owns it, so every feature that keys by [key]
-     * (home list, the 7 + 3 day wait, pause, rename, backup) treats it like any other entry.
+     * (home list, the wait for new apps, pause, rename, backup) treats it like any other entry.
      */
     val isShortcut: Boolean get() = cls.startsWith(SHORTCUT_PREFIX)
     val shortcutId: String get() = cls.removePrefix(SHORTCUT_PREFIX)
@@ -21,12 +21,9 @@ data class AppRef(val pkg: String, val cls: String, val user: Long, val label: S
     }
 }
 
-/** A point in time recorded with three clocks so the 7-day lock is hard to cheat. */
+/** A point in time recorded with three clocks so the wait for new apps is hard to cheat. */
 @Serializable
 data class Stamp(val wall: Long, val elapsed: Long, val boot: Int)
-
-@Serializable
-data class LimitLock(val changed: Stamp, val emergency: Stamp? = null)
 
 /** When a profile switches itself on. [days] is a bitmask, bit 0 = Monday ... bit 6 = Sunday. Minutes are since local midnight. */
 @Serializable
@@ -46,11 +43,7 @@ data class Profile(
     val id: String,
     val name: String,
     val apps: List<AppRef> = emptyList(),
-    val limit: Int = 8,
-    /** "No count" mode chosen at setup: [limit] is ignored and only the 10-day delay gates new apps. */
-    val unlimited: Boolean = false,
     val distractingKeys: Set<String> = emptySet(),
-    val lock: LimitLock? = null,
     val schedule: ProfileSchedule? = null,
 )
 
@@ -137,12 +130,12 @@ data class GestureSettings(
     val doubleTap: GestureAction = GestureAction(),
 )
 
-/** Where an app can be assigned that gives it a way onto the screen. Each one is behind the 7 + 3 day delay. */
+/** Where an app can be assigned that gives it a way onto the screen. Each one is behind the wait before an app can be added. */
 @Serializable enum class Slot { HOME, CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
 /**
- * A request to give [app] access via [slot]. It waits 7 days from [requestedAt]; the user then confirms,
- * which sets [confirmedAt], and it takes effect 3 days later. It can be cancelled at any time.
+ * A request to give [app] access via [slot]. [waitHours] after [requestedAt] (the wait that was set when it was asked for) it is
+ * ready: the person is told and then adds it or declines it. Nothing is added by itself. It can be cancelled at any time.
  */
 @Serializable
 data class PendingApp(
@@ -152,7 +145,9 @@ data class PendingApp(
     /** The profile it is for when [slot] is HOME. */
     val profileId: String? = null,
     val requestedAt: Stamp,
-    val confirmedAt: Stamp? = null,
+    val waitHours: Int = 48,
+    /** The person has been told (notification) that the wait is over. */
+    val notified: Boolean = false,
 )
 
 /**
@@ -212,8 +207,10 @@ data class Settings(
     val calendarApp: AppRef? = null,
     /** The app opened by tapping the weather line; null = the first installed app that looks like a weather app. */
     val weatherApp: AppRef? = null,
-    /** Apps waiting out the 7 + 3 day delay before they get a slot. */
+    /** Apps waiting out the wait before they get a slot. */
     val pending: List<PendingApp> = emptyList(),
+    /** How long a new app waits before it can be added: a whole number of days from 2 (48 hours) to 30. It can be raised, never lowered. */
+    val addWaitHours: Int = 48,
     val layout: LayoutMode = LayoutMode.SCROLL,
     val guard: GuardSettings = GuardSettings(),
     val bedtime: BedtimeSettings = BedtimeSettings(),

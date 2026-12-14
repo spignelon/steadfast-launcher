@@ -7,7 +7,6 @@ import app.steadfast.launcher.model.CardType
 import app.steadfast.launcher.model.GestureAction
 import app.steadfast.launcher.model.GestureSettings
 import app.steadfast.launcher.model.GestureType
-import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Note
 import app.steadfast.launcher.model.PendingApp
 import app.steadfast.launcher.model.Profile
@@ -28,9 +27,9 @@ class BackupTest {
     private val old = Stamp(1L, 1L, 3)
     private fun app(n: Int) = AppRef("pkg$n", "pkg$n.Main", 0, "App $n")
 
-    private fun settings(limit: Int = 8, apps: Int = 4, id: String = "personal") = Settings(
+    private fun settings(apps: Int = 4, id: String = "personal") = Settings(
         onboarded = true,
-        profiles = listOf(Profile(id = id, name = "Personal", apps = (1..apps).map(::app), limit = limit, lock = LimitLock(old))),
+        profiles = listOf(Profile(id = id, name = "Personal", apps = (1..apps).map(::app))),
         activeProfile = id,
     )
 
@@ -67,81 +66,39 @@ class BackupTest {
         assertTrue(BackupCodec.decode("x".repeat(BackupCodec.MAX_BYTES + 1)) is BackupResult.Invalid)
     }
 
-    @Test fun freshInstallTakesBackupAsIsWithAFreshLock() {
-        val backup = settings(limit = 12, apps = 12)
+    @Test fun freshInstallTakesTheBackupAsIs() {
+        val backup = settings(apps = 12)
         val merged = BackupCodec.merge(Settings(), backup, now, freshInstall = true)
         assertTrue(merged.onboarded)
-        assertEquals(12, merged.profile.limit)
         assertEquals(12, merged.profile.apps.size)
-        assertEquals(now, merged.profile.lock!!.changed)
-    }
-
-    @Test fun existingInstallCannotRaiseTheLimitByRestoring() {
-        val current = settings(limit = 6, apps = 6)
-        val merged = BackupCodec.merge(current, settings(limit = 15, apps = 15), now, freshInstall = false)
-        assertEquals(6, merged.profile.limit)
-        assertEquals(6, merged.profile.apps.size)
-        assertEquals(old, merged.profile.lock!!.changed) // the existing lock is kept, not reset
-    }
-
-    @Test fun existingInstallMayLowerTheLimit() {
-        val merged = BackupCodec.merge(settings(limit = 10, apps = 10), settings(limit = 5, apps = 5), now, freshInstall = false)
-        assertEquals(5, merged.profile.limit)
     }
 
     @Test fun newProfilesFromABackupComeBackEmptyAndTheirAppsWait() {
-        val current = settings(limit = 6, apps = 6)
+        val current = settings(apps = 6)
         val backup = current.copy(
-            profiles = current.profiles + Profile(id = "trading", name = "Trading", apps = (1..20).map(::app), limit = 20),
+            profiles = current.profiles + Profile(id = "trading", name = "Trading", apps = (1..20).map(::app)),
         )
         val merged = BackupCodec.merge(current, backup, now, freshInstall = false)
         val trading = merged.profiles.first { it.id == "trading" }
-        assertEquals(6, trading.limit)
         assertTrue(trading.apps.isEmpty())
-        assertEquals(now, trading.lock!!.changed)
         val waiting = merged.pending.filter { it.profileId == "trading" }
-        assertEquals(6, waiting.size)
-        assertTrue(waiting.all { it.slot == Slot.HOME && it.requestedAt == now && it.confirmedAt == null })
+        assertEquals(20, waiting.size)
+        assertTrue(waiting.all { it.slot == Slot.HOME && it.requestedAt == now })
     }
 
     @Test fun restoreNeverPutsNewAppsOnHomeButQueuesThem() {
-        val current = settings(limit = 8, apps = 3)
-        val merged = BackupCodec.merge(current, settings(limit = 8, apps = 6), now, freshInstall = false)
+        val current = settings(apps = 3)
+        val merged = BackupCodec.merge(current, settings(apps = 6), now, freshInstall = false)
         assertEquals(listOf("pkg1", "pkg2", "pkg3"), merged.profile.apps.map { it.pkg })
         assertEquals(listOf("pkg4", "pkg5", "pkg6"), merged.pending.map { it.app.pkg })
     }
 
     @Test fun restoreCanStillRemoveAndReorderHomeApps() {
-        val current = settings(limit = 8, apps = 4)
+        val current = settings(apps = 4)
         val backup = current.copy(profiles = listOf(current.profile.copy(apps = listOf(app(3), app(1)))))
         val merged = BackupCodec.merge(current, backup, now, freshInstall = false)
         assertEquals(listOf("pkg3", "pkg1"), merged.profile.apps.map { it.pkg })
         assertTrue(merged.pending.isEmpty())
-    }
-
-    @Test fun queuedAppsRespectTheLimit() {
-        val current = settings(limit = 4, apps = 3)
-        val merged = BackupCodec.merge(current, settings(limit = 4, apps = 4), now, freshInstall = false)
-        assertEquals(1, merged.pending.size)
-        // A full home gets no extra requests: the backup's fourth app doesn't fit.
-        val full = BackupCodec.merge(settings(limit = 3, apps = 3), settings(limit = 3, apps = 4), now, freshInstall = false)
-        assertTrue(full.pending.isEmpty())
-        assertEquals(3, full.profile.apps.size)
-    }
-
-    @Test fun restoreCannotTurnOnNoCountOrRaiseACount() {
-        val counted = settings(limit = 6, apps = 4)
-        val unlimitedBackup = counted.copy(profiles = listOf(counted.profile.copy(unlimited = true, limit = 30)))
-        val merged = BackupCodec.merge(counted, unlimitedBackup, now, freshInstall = false)
-        assertFalse(merged.profile.unlimited)
-        assertEquals(6, merged.profile.limit)
-    }
-
-    @Test fun noCountSurvivesARestoreOnANoCountInstall() {
-        val unl = settings(limit = 8, apps = 4).let { it.copy(profiles = listOf(it.profile.copy(unlimited = true))) }
-        val merged = BackupCodec.merge(unl, unl, now, freshInstall = false)
-        assertTrue(merged.profile.unlimited)
-        assertEquals(4, merged.profile.apps.size)
     }
 
     @Test fun shortcutsCannotBeSwappedByRestoring() {
@@ -176,16 +133,32 @@ class BackupTest {
 
     @Test fun waitingRequestsOnThisDeviceAreNotTouchedByARestore() {
         val mine = PendingApp("keep", Slot.HOME, app(5), "personal", requestedAt = old)
-        val current = settings(limit = 8, apps = 2).copy(pending = listOf(mine))
-        val merged = BackupCodec.merge(current, settings(limit = 8, apps = 2), now, freshInstall = false)
+        val current = settings(apps = 2).copy(pending = listOf(mine))
+        val merged = BackupCodec.merge(current, settings(apps = 2), now, freshInstall = false)
         assertEquals(listOf(mine), merged.pending)
     }
 
     @Test fun freshInstallRestartsEveryWait() {
-        val confirmed = PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, confirmedAt = old)
-        val merged = BackupCodec.merge(Settings(), settings().copy(pending = listOf(confirmed)), now, freshInstall = true)
+        val waiting = PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, notified = true)
+        val merged = BackupCodec.merge(Settings(), settings().copy(pending = listOf(waiting)), now, freshInstall = true)
         assertEquals(now, merged.pending.single().requestedAt)
-        assertNull(merged.pending.single().confirmedAt)
+        assertEquals(false, merged.pending.single().notified) // the person is told again when it is ready on this phone
+    }
+
+    @Test fun aRestoreCanMakeTheWaitLongerButNeverShorter() {
+        val current = settings().copy(addWaitHours = 72)
+        assertEquals(168, BackupCodec.merge(current, settings().copy(addWaitHours = 168), now, freshInstall = false).addWaitHours)
+        assertEquals(72, BackupCodec.merge(current, settings().copy(addWaitHours = 48), now, freshInstall = false).addWaitHours)
+        // a fresh install takes the backup's choice
+        assertEquals(168, BackupCodec.merge(Settings(), settings().copy(addWaitHours = 168), now, freshInstall = true).addWaitHours)
+    }
+
+    @Test fun aDamagedWaitInABackupIsPulledIntoRange() {
+        assertEquals(48, BackupCodec.sanitize(settings().copy(addWaitHours = 0)).addWaitHours)
+        assertEquals(720, BackupCodec.sanitize(settings().copy(addWaitHours = 100000)).addWaitHours)
+        assertEquals(72, BackupCodec.sanitize(settings().copy(addWaitHours = 90)).addWaitHours)
+        val bad = settings().copy(pending = listOf(PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, waitHours = 1)))
+        assertEquals(48, BackupCodec.sanitize(bad).pending.single().waitHours)
     }
 
     @Test fun oldBackupsGetTheNewGestureDefaults() {
@@ -208,9 +181,9 @@ class BackupTest {
     @Test fun sanitizeRepairsDamage() {
         val damaged = Settings(
             profiles = listOf(
-                Profile("a", "  ", apps = (1..40).map(::app), limit = 99),
+                Profile("a", "  ", apps = (1..600).map(::app)),
                 Profile("a", "dup"),
-                Profile("b", "B", limit = 0),
+                Profile("b", "B"),
             ) + (1..9).map { Profile("x$it", "X$it") },
             activeProfile = "missing",
             cards = emptyList(),
@@ -218,9 +191,7 @@ class BackupTest {
         val s = BackupCodec.sanitize(damaged)
         assertEquals(BackupCodec.MAX_PROFILES, s.profiles.size)
         assertEquals("Profile", s.profiles[0].name)
-        assertEquals(BackupCodec.MAX_LIMIT, s.profiles[0].limit)
-        assertEquals(BackupCodec.MAX_LIMIT, s.profiles[0].apps.size)
-        assertEquals(BackupCodec.MIN_LIMIT, s.profiles[1].limit)
+        assertEquals(BackupCodec.MAX_APPS, s.profiles[0].apps.size)
         assertEquals("a", s.activeProfile)
         assertEquals(CardType.entries.toSet(), s.cards.map { it.type }.toSet())
         assertEquals(null, s.scheduleApplied)
@@ -260,5 +231,16 @@ class BackupTest {
         val r = BackupCodec.decode(text)
         assertTrue(r is BackupResult.Ok)
         assertEquals(app.steadfast.launcher.model.ThemePreset.MIDNIGHT, (r as BackupResult.Ok).backup.settings.theme.preset)
+    }
+
+    @Test fun settingsSavedByAVersionWithAnAppLimitStillLoad() {
+        val old = """{"onboarded":true,"profiles":[{"id":"personal","name":"Personal","limit":8,"unlimited":true,
+            "lock":{"changed":{"wall":1,"elapsed":1,"boot":1},"emergency":{"wall":2,"elapsed":2,"boot":1}}}],
+            "pending":[{"id":"a","slot":"CLOCK","app":{"pkg":"p","cls":"p.M","user":0,"label":"P"},
+            "requestedAt":{"wall":1,"elapsed":1,"boot":1},"confirmedAt":{"wall":2,"elapsed":2,"boot":1}}]}"""
+        val s = AppJson.decodeFromString(Settings.serializer(), old)
+        assertEquals("personal", s.profile.id)
+        assertEquals(48, s.addWaitHours)
+        assertEquals(48, s.pending.single().waitHours)
     }
 }

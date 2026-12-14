@@ -1,7 +1,6 @@
 package app.steadfast.launcher.data
 
 import app.steadfast.launcher.model.AppRef
-import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Profile
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.Slot
@@ -36,14 +35,14 @@ class ShortcutRefTest {
     }
 
     @Test fun shortcutSurvivesTheBackupFormat() {
-        val s = Settings(onboarded = true, profiles = listOf(Profile("personal", "Personal", apps = listOf(memos, app(1)), lock = LimitLock(old))))
+        val s = Settings(onboarded = true, profiles = listOf(Profile("personal", "Personal", apps = listOf(memos, app(1)))))
         val back = (BackupCodec.decode(BackupCodec.encode(Backup(settings = s))) as BackupResult.Ok).backup.settings
         assertEquals(listOf(memos, app(1)), back.profile.apps)
         assertTrue(back.profile.apps.first().isShortcut)
     }
 
     @Test fun shortcutNeedsTheSameWaitAsAnyApp() {
-        val current = Settings(onboarded = true, profiles = listOf(Profile("personal", "Personal", apps = listOf(app(1)), limit = 8, lock = LimitLock(old))))
+        val current = Settings(onboarded = true, profiles = listOf(Profile("personal", "Personal", apps = listOf(app(1)))))
         val backup = current.copy(profiles = listOf(current.profile.copy(apps = listOf(app(1), memos))))
         val merged = BackupCodec.merge(current, backup, now, freshInstall = false)
         // Restoring never puts a shortcut straight on home: it becomes a request that waits.
@@ -53,9 +52,9 @@ class ShortcutRefTest {
     }
 
     @Test fun requestingAShortcutUsesTheNormalDelay() {
-        val after7Days = Stamp(now.wall + CoolingOffPolicy.WAIT_MS, now.elapsed + CoolingOffPolicy.WAIT_MS, now.boot)
+        val later = Stamp(now.wall + 2 * 24 * 3_600_000L, now.elapsed + 2 * 24 * 3_600_000L, now.boot)
         val list = CoolingOffPolicy.request(emptyList(), Slot.HOME, memos, "personal", now, "id1")
-        assertEquals(CoolingOffPolicy.Phase.WAITING, CoolingOffPolicy.phase(list.single(), now))
-        assertEquals(CoolingOffPolicy.Phase.READY, CoolingOffPolicy.phase(list.single(), after7Days))
+        assertEquals(false, CoolingOffPolicy.isReady(list.single(), now))
+        assertEquals(true, CoolingOffPolicy.isReady(list.single(), later))
     }
 }

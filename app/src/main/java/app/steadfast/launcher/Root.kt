@@ -38,7 +38,6 @@ import app.steadfast.launcher.ui.notes.NotesListPage
 import app.steadfast.launcher.ui.settings.AppearancePage
 import app.steadfast.launcher.ui.settings.CardsPage
 import app.steadfast.launcher.ui.settings.HomeAppsPage
-import app.steadfast.launcher.ui.settings.LimitPage
 import app.steadfast.launcher.ui.settings.SettingsHome
 import app.steadfast.launcher.ui.settings.ProfilesPage
 import app.steadfast.launcher.ui.settings.ProfileEditPage
@@ -63,6 +62,17 @@ private fun Route?.depth(): Int = when (this) {
 @Composable
 fun SteadfastRoot(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+
+    // The notification that says a wait is over needs the notification permission on Android 13+. Asked once, when the first request exists.
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    var askedNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val anyWaiting = settings?.pending?.isNotEmpty() == true
+    LaunchedEffect(anyWaiting) {
+        if (anyWaiting && !askedNotifications && android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) { askedNotifications = true; askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val s = settings?.let { raw ->
         // A theme that was removed (or never restored with a backup) must not leave "theme" choices behind.
@@ -145,7 +155,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.SETTINGS -> SettingsHome(vm, s)
                         Route.PICKER -> HomeAppsPage(vm, s)
                         Route.ARRANGE -> HomeAppsPage(vm, s, startArranging = true)
-                        Route.LIMIT -> LimitPage(vm, s)
+                        Route.ADD_WAIT -> app.steadfast.launcher.ui.settings.AddWaitPage(vm, s)
                         Route.APPEARANCE -> AppearancePage(vm, s)
                         Route.CARDS -> CardsPage(vm, s)
                         Route.NOTES_LIST -> NotesListPage(vm)

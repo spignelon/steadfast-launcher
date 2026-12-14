@@ -4,7 +4,7 @@ Three layers, from fast to realistic. All of them run in CI on every push and pu
 
 | Layer | Where | Runs on | What it covers |
 |---|---|---|---|
-| Unit tests | `app/src/test` | JVM, about 20 s | Policy and data code: the 7 + 3 day rule, the app limit lock, backup read/merge/restore, profile schedules, search, timers, weather parsing, settings compatibility, theme import |
+| Unit tests | `app/src/test` | JVM, about 20 s | Policy and data code: the wait before a new app can be added, backup read/merge/restore, profile schedules, search, timers, weather parsing, settings compatibility, theme import |
 | Property tests | `app/src/test` (`*InvariantsTest`) | JVM | The same rules on hundreds of random inputs: random clocks and clock jumps, random settings pairs, awkward text, damaged files |
 | Instrumented tests | `app/src/androidTest` | Emulator (API 26 and 34 in CI) | Compose UI behaviour, the storage layer on a real file system, and that the app starts and survives recreation |
 
@@ -25,9 +25,9 @@ Use an emulator, not your own phone.
 `Gen` (in `app/src/test/.../data/Gen.kt`) builds random settings from a seed. Every failure message starts with
 `seed N`, so a failing case is reproduced by running that one seed. The important invariants:
 
-- Nothing reaches the home screen, a shortcut slot or a gesture before 7 days plus the confirmation plus 3 days, whatever the
+- Nothing reaches the home screen, a shortcut slot or a gesture before its wait (2 days at least) is over, and never without the person accepting it, whatever the
   timings, and moving the wall clock forward inside one boot changes nothing.
-- A restore over an existing install can only keep or remove access. No limit rises, "no count" is never switched on, a request
+- A restore over an existing install can only keep or remove access. The wait for new apps never gets shorter, a request
   already waiting is never replaced, and everything new starts its full wait at the moment of the restore.
 - Reading any text, however damaged, returns a result and never throws.
 
@@ -87,3 +87,14 @@ Every bug fixed should come with a test that fails without the fix. Pick the low
 
 Before a release, in addition to CI: build the signed APK, install it on an emulator, finish onboarding, open an app and a
 shortcut, and press Home from inside a page.
+
+## The wait before a new app can be added
+
+By hand on an emulator (debug build as the home app, `pm grant app.steadfast.launcher.debug android.permission.POST_NOTIFICATIONS`):
+1. At setup, step "Your apps", use `+` and `-` for the wait (2 to 30 days). Finish setup, then Settings > Home apps and tick two apps.
+2. Each shows "Ready in 2d 23h" and nothing is added. The delay follows the wall clock only after a reboot, so request, `adb reboot`, wait,
+   `adb root`, `settings put global auto_time 0`, then `date MMDDhhmmCCYY.ss` to just before and then just after the wait.
+3. After the wait: a notification per app ("... is ready to add") with Add and Decline, and Settings shows "Waiting to be added" with the
+   same two buttons. The apps are NOT on home until Add is tapped. Add puts the app on home, Decline drops the request, and either one
+   removes the notification. In `settings.json` the requests show `notified: true`.
+4. Settings > Wait for new apps: "One more day" and "A week more" raise the wait at once; there is no way to shorten it.
