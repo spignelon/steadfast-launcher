@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.AlarmClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,6 +32,21 @@ import app.steadfast.launcher.ui.theme.LocalPalette
 /** One thing the bedtime screen can open. The essentials have no [ref] (they are found by what they do). */
 internal class BedtimeEntry(val label: String, val ref: AppRef?, val open: () -> Unit)
 
+/** Phone, Messages, Contacts and the clock: what stays open when everything else is closed (bedtime, or Safe web being off). */
+internal fun essentialEntries(vm: AppViewModel, settings: Settings): List<BedtimeEntry> {
+    fun clock() {
+        val app = settings.clockApp
+        if (app != null && vm.launch(app)) return
+        vm.launchHomeIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS), "No clock app found")
+    }
+    return listOf(
+        BedtimeEntry("Phone", null) { vm.launchHomeIntent(Intent(Intent.ACTION_DIAL), "No phone app found") },
+        BedtimeEntry("Messages", null) { vm.launchHomeIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING), "No messages app found") },
+        BedtimeEntry("Contacts", null) { vm.launchHomeIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS), "No contacts app found") },
+        BedtimeEntry("Clock", null) { clock() },
+    )
+}
+
 /**
  * What replaces the home screen while the bedtime lock is on: the clock, when bedtime ends, and a short list. Nothing else
  * (no search, cards, quick panel, gestures or settings) so there is nothing to scroll.
@@ -41,25 +57,19 @@ fun BedtimeScreen(vm: AppViewModel, settings: Settings) {
     val home = settings.home
     BackHandler(enabled = true) {} // Back does nothing: there is no screen behind this one
 
-    fun clock() {
-        val app = settings.clockApp
-        if (app != null && vm.launch(app)) return
-        vm.launchHomeIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS), "No clock app found")
-    }
-    val entries = buildList {
-        add(BedtimeEntry("Phone", null) { vm.launchHomeIntent(Intent(Intent.ACTION_DIAL), "No phone app found") })
-        add(BedtimeEntry("Messages", null) { vm.launchHomeIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING), "No messages app found") })
-        add(BedtimeEntry("Contacts", null) { vm.launchHomeIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS), "No contacts app found") })
-        add(BedtimeEntry("Clock", null) { clock() })
-        for (ref in settings.bedtime.extraApps) add(BedtimeEntry(settings.appPrefs[ref.key]?.label ?: ref.label, ref) { vm.launch(ref) })
-    }
-
+    val entries = essentialEntries(vm, settings) +
+        settings.bedtime.extraApps.map { ref -> BedtimeEntry(settings.appPrefs[ref.key]?.label ?: ref.label, ref) { vm.launch(ref) } }
     BedtimeContent(settings, entries, icon = { ref, px -> vm.icon(ref, px) })
 }
 
 /** The bedtime screen itself, apart from how each row opens its app, so it can be tested on its own. */
 @Composable
-internal fun BedtimeContent(settings: Settings, entries: List<BedtimeEntry>, icon: (AppRef, Int) -> androidx.compose.ui.graphics.ImageBitmap?) {
+internal fun BedtimeContent(
+    settings: Settings, entries: List<BedtimeEntry>, icon: (AppRef, Int) -> androidx.compose.ui.graphics.ImageBitmap?,
+    headline: String = "Bedtime until ${ProfileSchedules.clock(settings.bedtime.schedule.endMin)}",
+    message: String = "Everything else is closed. Rest well.",
+    action: @Composable () -> Unit = {},
+) {
     val p = LocalPalette.current
     val home = settings.home
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -71,14 +81,16 @@ internal fun BedtimeContent(settings: Settings, entries: List<BedtimeEntry>, ico
         ClockHeader(home, onClockClick = {}, onDateClick = {}, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(18.dp))
         Text(
-            "Bedtime until ${ProfileSchedules.clock(settings.bedtime.schedule.endMin)}",
+            headline,
             color = p.accent, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 32.dp),
         )
         Text(
-            "Everything else is closed. Rest well.",
+            message,
             color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Start, modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp),
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(20.dp))
+        action()
+        Spacer(Modifier.height(20.dp))
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             entries.forEach { e ->
                 AppRow(
@@ -88,4 +100,21 @@ internal fun BedtimeContent(settings: Settings, entries: List<BedtimeEntry>, ico
             }
         }
     }
+}
+
+/**
+ * What replaces the home screen while Safe web is switched on but not working (see SafeWebPolicy.isDown): the essentials, and a
+ * button to the page that fixes it. Settings pages still open above this screen.
+ */
+@Composable
+fun SafeWebDownScreen(vm: AppViewModel, settings: Settings, onFix: () -> Unit) {
+    val entries = essentialEntries(vm, settings)
+    BedtimeContent(
+        settings, entries, icon = { ref, px -> vm.icon(ref, px) },
+        headline = "Safe web is off",
+        message = if (settings.safeWeb.method == app.steadfast.launcher.model.SafeWebMethod.LOCAL_VPN)
+            "Its filter stopped, so your apps are closed until it is back."
+        else "Private DNS isn't set to the Safe web provider, so your apps are closed until it is.",
+        action = { Box(Modifier.padding(horizontal = 32.dp)) { app.steadfast.launcher.ui.components.PillButton("Fix it", onFix) } },
+    )
 }

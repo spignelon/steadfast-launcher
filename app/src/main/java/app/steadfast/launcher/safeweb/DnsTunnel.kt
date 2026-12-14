@@ -31,6 +31,8 @@ class DnsTunnel(
     private val wake: Array<FileDescriptor> = Os.pipe()
     private val writeLock = Any()
     private val inFlight = AtomicInteger(0)
+    private val wakeLock = Any()
+    private var wakeClosed = false
     @Volatile private var stopped = false
 
     /** Blocks until [stop] is called or the tunnel closes. Returns true when it ended because it was told to. */
@@ -54,14 +56,15 @@ class DnsTunnel(
                 if (n > 0) handle(buf, n)
             }
         } finally {
-            runCatching { Os.close(wake[0]) }; runCatching { Os.close(wake[1]) }
+            // Closed under the lock stop() uses, so stop() can never write to a descriptor number that was already reused.
+            synchronized(wakeLock) { wakeClosed = true; runCatching { Os.close(wake[0]) }; runCatching { Os.close(wake[1]) } }
         }
         return stopped
     }
 
     fun stop() {
         stopped = true
-        runCatching { Os.write(wake[1], byteArrayOf(1), 0, 1) }
+        synchronized(wakeLock) { if (!wakeClosed) runCatching { Os.write(wake[1], byteArrayOf(1), 0, 1) } }
     }
 
     private fun handle(buf: ByteArray, n: Int) {

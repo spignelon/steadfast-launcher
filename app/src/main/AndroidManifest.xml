@@ -118,6 +118,20 @@
             <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="true" />
         </service>
 
+        <!-- Only used when a power user makes Steadfast the device owner with adb (Safe web > Strict). Does nothing otherwise. -->
+        <receiver
+            android:name=".safeweb.SafeWebAdminReceiver"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/safeweb_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".safeweb.SafeWebBootReceiver"
             android:exported="false">

@@ -35,6 +35,23 @@ object GuardAccess {
      * The system screen where the service is switched on. The per-app details page needs a privileged permission that no
      * regular app can hold, so this is the plain accessibility list: the user finds Steadfast there.
      */
+    /**
+     * Switches the service on by itself. Only possible when the user gave Steadfast the secure-settings grant with adb (Safe web >
+     * Self-healing). Returns whether it is on afterwards.
+     */
+    fun enableWithGrant(context: Context): Boolean {
+        if (isEnabled(context)) return true
+        if (context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        return runCatching {
+            val c = component(context).flattenToString()
+            val cur = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            if (!listed(cur, component(context).packageName, component(context).className))
+                Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, if (cur.isEmpty()) c else "$cur:$c")
+            Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            true
+        }.getOrDefault(false)
+    }
+
     fun settingsIntent(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Steadfast's own "App info" page, where Android 13+ keeps "Allow restricted settings" for apps installed from a file. */

@@ -79,11 +79,14 @@ object GuardPolicy {
     data class Rules(val chosen: Set<String>, val neverBlock: Set<String>)
 
     /**
+     * While Safe web is down (see SafeWebPolicy.isDown) only the essentials stay open until it is back.
      * During bedtime only the essentials (phone, messages, contacts, clock) and the extra apps are allowed, and Settings is no
      * longer left alone, so the lock can't be undone from there. Otherwise it is the user's own choice of apps.
      */
-    fun rules(s: Settings, bedtimeActive: Boolean, essentials: Set<String>, world: GuardWorld): Rules =
+    fun rules(s: Settings, bedtimeActive: Boolean, essentials: Set<String>, world: GuardWorld, safeWebDown: Boolean = false): Rules =
         if (bedtimeActive) Rules(app.steadfast.launcher.data.BedtimePolicy.allowedPackages(s.bedtime, essentials), world.neverBlock - world.settingsPkgs)
+        // Safe web is switched on but not working: only the essentials, but Settings stays reachable, so it can be fixed.
+        else if (safeWebDown) Rules(essentials, world.neverBlock)
         else Rules(chosen(s), world.neverBlock)
 
     /** True when an app that is already in front may stay there under [rules]. Used to close apps left open when bedtime begins. */

@@ -99,7 +99,7 @@ class SafeWebVpnService : VpnService() {
             alert("Safe web can't start", "Its list of sites couldn't be read. Reinstall Steadfast.")
             SafeWebState.down(); stopForegroundCompat(); stopSelf(); return
         }
-        setFilter(list, if (s0.enabled) s0.level else (setupLevel ?: s0.level))
+        setFilter(list, if (s0.enabled && s0.method == SafeWebMethod.LOCAL_VPN) s0.level else (setupLevel ?: s0.level))
 
         val tracker = NetworkTracker(this) { best -> runCatching { setUnderlyingNetworks(best?.let { arrayOf(it) }) } }
         network = tracker
@@ -119,16 +119,15 @@ class SafeWebVpnService : VpnService() {
         val watch = scope.launch {
             app.settings.data.collect { s ->
                 val sw = s.safeWeb
-                if (sw.enabled) {
-                    if (sw.method != SafeWebMethod.LOCAL_VPN) { stopTunnel(); stopSelf() } else setFilter(list, sw.level)
-                } else if (!setup || System.currentTimeMillis() > setupDeadline) {
-                    stopTunnel(); stopForegroundCompat(); stopSelf()
-                }
+                val settingUp = setup && System.currentTimeMillis() <= setupDeadline
+                if (sw.enabled && sw.method == SafeWebMethod.LOCAL_VPN) setFilter(list, sw.level)
+                else if (!settingUp) { stopTunnel(); stopForegroundCompat(); stopSelf() }
             }
         }
         val setupGuard = if (setup) scope.launch {
             delay(SETUP_MS + 1_000)
-            if (!app.settings.data.first().safeWeb.enabled) { stopTunnel(); stopForegroundCompat(); stopSelf() }
+            val now = app.settings.data.first().safeWeb
+            if (!(now.enabled && now.method == SafeWebMethod.LOCAL_VPN)) { stopTunnel(); stopForegroundCompat(); stopSelf() }
         } else null
 
         try {

@@ -94,6 +94,7 @@ object BackupCodec {
                 timerPkgs = s.guard.timerPkgs.take(MAX_TIMER_APPS).toSet(),
             ),
             bedtime = BedtimePolicy.clean(s.bedtime),
+            safeWeb = SafeWebPolicy.clean(s.safeWeb),
         )
     }
 
@@ -190,8 +191,11 @@ object BackupCodec {
         )
         // Bedtime that is already on here is kept exactly as it is (a restore can't shorten or end it); otherwise the backup's applies.
         val bedtime = if (current.bedtime.enabled) current.bedtime else clean.bedtime
+        // Safe web that is already on here is kept exactly as it is. Otherwise the backup's applies, but without its waiting requests
+        // (their clocks belong to another phone) and without Strict (that is the device's own state, not something a file can set).
+        val safeWeb = if (current.safeWeb.enabled) current.safeWeb else clean.safeWeb.copy(pending = emptyList(), strict = false)
         return clean.copy(
-            onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard, bedtime = bedtime,
+            onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard, bedtime = bedtime, safeWeb = safeWeb,
             clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending,
         )
     }

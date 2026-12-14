@@ -14,6 +14,8 @@ import app.steadfast.launcher.timer.TimerScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Manual dependency container: small app, no DI framework needed. */
@@ -38,6 +40,8 @@ class SteadfastApp : Application() {
         private set
     lateinit var timerScheduler: TimerScheduler
         private set
+    lateinit var safeWebMonitor: app.steadfast.launcher.safeweb.SafeWebMonitor
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -51,6 +55,8 @@ class SteadfastApp : Application() {
         timerScheduler = TimerScheduler(this, timer).also { it.createChannel() }
         apps = AppRepository(this, appScope)
         apps.start()
+        safeWebMonitor = app.steadfast.launcher.safeweb.SafeWebMonitor(this, appScope, settings.data.map { it.safeWeb }.distinctUntilChanged())
+        safeWebMonitor.start()
         // Alarms are lost when the phone restarts: finish what is due and arm the next one.
         appScope.launch(Dispatchers.IO) { runCatching { timerScheduler.handleDue() } }
     }

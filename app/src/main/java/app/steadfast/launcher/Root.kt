@@ -99,6 +99,14 @@ fun SteadfastRoot(vm: AppViewModel) {
     }
     LaunchedEffect(bedtime) { if (bedtime) { vm.popToHome(); vm.cancelPause() } }
 
+    // Safe web switched on but not working: the home screen is replaced by one with the essentials and a Fix button.
+    val safeWebDown by (context.applicationContext as app.steadfast.launcher.SteadfastApp).safeWebMonitor.down.collectAsStateWithLifecycle()
+    LaunchedEffect(safeWebDown) { if (safeWebDown) vm.cancelPause() }
+    // Brings the filter back whenever Steadfast comes to the front (after a reboot, or when something stopped it).
+    androidx.lifecycle.compose.LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        app.steadfast.launcher.safeweb.SafeWebController.ensure(context, s.safeWeb)
+    }
+
     SteadfastTheme(s.theme) {
         val p = LocalPalette.current
         val bgStyle = if (p.glass && s.theme.background != Background.IMAGE) Background.WALLPAPER else s.theme.background
@@ -130,7 +138,9 @@ fun SteadfastRoot(vm: AppViewModel) {
                 val top = vm.stack.lastOrNull()
                 // While a page or the pause screen covers home, screen readers must not reach the rows underneath either.
                 val covered = top != null || vm.pendingPause != null
-                Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) { HomeScreen(vm, s) }
+                Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
+                    if (safeWebDown) app.steadfast.launcher.ui.home.SafeWebDownScreen(vm, s, onFix = { vm.push(Route.SAFE_WEB) }) else HomeScreen(vm, s)
+                }
                 AnimatedContent(
                     targetState = top,
                     transitionSpec = {
@@ -162,6 +172,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.GUARD -> app.steadfast.launcher.ui.settings.GuardPage(vm, s)
                         Route.TIMER -> app.steadfast.launcher.ui.settings.TimerPage(vm, s)
                         Route.BEDTIME -> app.steadfast.launcher.ui.settings.BedtimePage(vm, s)
+                        Route.SAFE_WEB -> app.steadfast.launcher.ui.settings.SafeWebPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
                     }
