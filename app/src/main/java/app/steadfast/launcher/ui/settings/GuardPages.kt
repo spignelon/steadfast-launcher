@@ -83,7 +83,7 @@ fun AccessDisclosureSheet(visible: Boolean, onDismiss: () -> Unit) {
             color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
         Text(
-            "It does not read your screen, your messages or what you type. It only hears that a window opened. Nothing leaves your phone, and you can switch it off any time in Accessibility settings.",
+            "It does not read your screen, your messages or what you type. It only learns which app is showing. Nothing leaves your phone, and you can switch it off any time in Accessibility settings.",
             color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
         )
         Text(
@@ -101,13 +101,13 @@ fun AccessDisclosureSheet(visible: Boolean, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(text, color = LocalPalette.current.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
 }
 
 /** Whether the guard can work now, in words. */
 @Composable
-private fun AccessStatus(enabled: Boolean, onFix: () -> Unit) {
+internal fun AccessStatus(enabled: Boolean, onFix: () -> Unit) {
     val default = rememberDefaultLauncher()
     SettingRow(
         "Accessibility permission",
@@ -223,11 +223,13 @@ fun TimerPreview(color: Long, text: String) {
 @Composable
 fun StayOnTrackOptions(
     guard: GuardSettings, enabled: Boolean, onChange: ((GuardSettings) -> GuardSettings) -> Unit, onAllow: () -> Unit,
+    bedtime: Boolean = false, onBedtime: ((Boolean) -> Unit)? = null,
 ) {
     val p = LocalPalette.current
     ToggleRow("Close apps I didn't choose", "Stops the Play Store, Gemini or a link from opening anything else", guard.closeOthers) { on -> onChange { it.copy(closeOthers = on) } }
     ToggleRow("Show a usage timer", "A small floating clock on your apps, counting today's time", guard.timer) { on -> onChange { it.copy(timer = on) } }
+    if (onBedtime != null) ToggleRow("Bedtime lock", "Midnight to 7:00 am: only the phone, messages, contacts and clock", bedtime, onBedtime)
     Spacer(Modifier.height(10.dp))
-    if (guard.any && !enabled) PillButton("Allow in Accessibility", onAllow)
-    else if (guard.any) Text("Accessibility is on", color = p.accent, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
+    if ((guard.any || bedtime) && !enabled) PillButton("Allow in Accessibility", onAllow)
+    else if (guard.any || bedtime) Text("Accessibility is on", color = p.accent, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
 }

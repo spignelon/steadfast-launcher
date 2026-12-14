@@ -87,7 +87,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Optional. Only listens for "a window opened", to close apps you didn't choose and to time the apps you pick. -->
+        <!-- Optional. Only learns which app is showing (a window opened or changed), to close apps you didn't choose and to time the apps you pick. -->
         <service
             android:name=".guard.GuardService"
             android:exported="false"

@@ -20,6 +20,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import app.steadfast.launcher.SteadfastApp
+import app.steadfast.launcher.data.BedtimePolicy
+import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.model.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +33,7 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /**
- * The one accessibility service. It only ever listens for "a window opened" (never reads what is on screen), and uses that for
+ * The one accessibility service. It only ever learns which app is showing, from "a window opened or changed" events (never reads what is on screen), and uses that for
  * two optional things: closing apps that aren't yours, and timing the apps you picked for the floating clock.
  * Nothing it learns leaves the phone.
  */
@@ -44,6 +46,8 @@ class GuardService : AccessibilityService() {
     private var settings: Settings? = null
     private var chosen: Set<String> = emptySet()
     private var world = GuardWorld(emptySet(), emptySet(), emptySet())
+    /** Phone, messages, contacts and clock: what bedtime always leaves open. */
+    private var essentials: Set<String> = emptySet()
     private var memory = GuardMemory()
     private val activityCache = HashMap<String, Boolean>()
 
@@ -62,7 +66,9 @@ class GuardService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> { flushUsage(); save(); refreshBubble() }
-                else -> { markElapsed = SystemClock.elapsedRealtime(); refreshBubble() ; scheduleTick() }
+                // The clock or time zone changed: bedtime may have started or ended without a minute passing.
+                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> { scheduleBedtimeChecks(); checkFront() }
+                else -> { markElapsed = SystemClock.elapsedRealtime(); refreshBubble(); scheduleTick(); scheduleBedtimeChecks(); main.postDelayed({ checkFront() }, 800) }
             }
         }
     }
@@ -85,7 +91,10 @@ class GuardService : AccessibilityService() {
         }
         androidx.core.content.ContextCompat.registerReceiver(
             this, screenReceiver,
-            IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) },
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
+                addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scope.launch { usage = app.usage.data.first(); usageLoaded = true }
@@ -95,6 +104,7 @@ class GuardService : AccessibilityService() {
                 chosen = GuardPolicy.chosen(s)
                 refreshBubble()
                 scheduleTick()
+                scheduleBedtimeChecks()
             }
         }
         scope.launch { app.apps.apps.collect { list -> rebuildWorld(list) } }
@@ -124,19 +134,49 @@ class GuardService : AccessibilityService() {
         val never = HashSet<String>().apply {
             add(packageName); add("com.android.systemui"); add("android")
             // Settings, file pickers, the dialer and in-call screens must always work, whatever the user chose.
-            addAll(listOf("com.android.settings", "com.android.documentsui", "com.google.android.documentsui", "com.android.incallui", "com.android.server.telecom", "com.android.emergency"))
+            addAll(listOf("com.android.documentsui", "com.google.android.documentsui", "com.android.incallui", "com.android.server.telecom", "com.android.emergency"))
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             runCatching { pm.queryIntentActivities(home, PackageManager.MATCH_ALL).forEach { add(it.activityInfo.packageName) } }
             runCatching { getSystemService(TelecomManager::class.java)?.let { t -> t.defaultDialerPackage?.let(::add); if (Build.VERSION.SDK_INT >= 29) t.systemDialerPackage?.let(::add) } }
-            runCatching { Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(pm)?.packageName?.let(::add) }
             runCatching { getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) } }
         }
+        // Settings always works by day. During bedtime it is closed like any other app, so the lock can't be switched off from there.
+        val settingsPkgs = HashSet<String>().apply {
+            add("com.android.settings")
+            runCatching { Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(pm)?.packageName?.let(::add) }
+        }
+        never += settingsPkgs
         world = GuardWorld(
             launchable = list.filter { !it.isShortcut }.mapTo(HashSet()) { it.pkg },
             launcherClasses = list.filter { !it.isShortcut }.mapTo(HashSet()) { "${it.pkg}/${it.cls}" },
             neverBlock = never,
+            settingsPkgs = settingsPkgs,
         )
+        essentials = resolveEssentials()
     }
+
+    /** The apps bedtime always leaves open: the phone, text messages, contacts and the clock (so an alarm can be stopped). */
+    private fun resolveEssentials(): Set<String> {
+        val pm = packageManager
+        val out = HashSet<String>()
+        runCatching { getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(out::add) }
+        runCatching { Intent(Intent.ACTION_DIAL).resolveActivity(pm)?.packageName?.let(out::add) }
+        runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this)?.let(out::add) }
+        runCatching { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING).resolveActivity(pm)?.packageName?.let(out::add) }
+        runCatching { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS).resolveActivity(pm)?.packageName?.let(out::add) }
+        runCatching { Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).resolveActivity(pm)?.packageName?.let(out::add) }
+        // Never the picker-style "ResolverActivity" of the system when several apps could answer.
+        out.remove("android")
+        return out
+    }
+
+    /** The rules in force now, as bedtime or as the user's own choice of apps. */
+    private fun currentRules(s: Settings): GuardPolicy.Rules {
+        val extra = if (bedtimeActive(s)) setOfNotNull(s.clockApp?.takeIf { !it.isShortcut }?.pkg) else emptySet()
+        return GuardPolicy.rules(s, bedtimeActive(s), essentials + extra, world)
+    }
+
+    private fun bedtimeActive(s: Settings) = BedtimePolicy.isActive(s.bedtime, java.time.LocalDateTime.now())
 
     private fun isActivity(pkg: String, cls: String?): Boolean {
         if (cls == null) return false
@@ -161,36 +201,123 @@ class GuardService : AccessibilityService() {
     // ---- events ----
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) { onContentChanged(event); return }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val s = settings ?: return
-        if (!s.onboarded || !s.guard.any) return
+        if (!s.onboarded || !(s.guard.any || s.bedtime.enabled)) return
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString()
         val now = SystemClock.uptimeMillis()
 
+        val bedtime = bedtimeActive(s)
+        val rules = currentRules(s)
+        val w = if (bedtime) world.copy(neverBlock = rules.neverBlock) else world
         val withPass = memory.copy(passUntil = maxOf(memory.passUntil, GuardAccess.passUntil()))
-        val verdict = GuardPolicy.decide(pkg, cls, isActivity(pkg, cls), now, chosen, s.guard.allowHandoffs, world, withPass)
+        // Bedtime has no hand-offs: a screen of another app inside one of the extra apps is not one of the allowed ones.
+        val verdict = GuardPolicy.decide(pkg, cls, isActivity(pkg, cls), now, rules.chosen, s.guard.allowHandoffs && !bedtime, w, withPass)
+        // A pane or pop-up of some app (not an activity) is not judged here, but it can be the only sign that an app came back
+        // from the recent apps, so it gets the same second look as a content change.
+        if (verdict == Verdict.SKIP) { onContentChanged(event); return }
         if (verdict == Verdict.PASS) GuardAccess.usePass()
         memory = GuardPolicy.after(withPass, pkg, verdict)
         if (debuggable) android.util.Log.d("SteadfastGuard", "$pkg/$cls activity=${isActivity(pkg, cls)} -> $verdict home=${steadfastIsHome()} chosen=${pkg in chosen}")
 
-        val closing = verdict == Verdict.BLOCK && s.guard.closeOthers && steadfastIsHome()
+        val closing = verdict == Verdict.BLOCK && (s.guard.closeOthers || bedtime) && steadfastIsHome()
         when (verdict) {
             Verdict.SKIP -> {}
             Verdict.SYSTEM -> setTimed(null)
             Verdict.BLOCK -> setTimed(if (closing) null else pkg)
             else -> setTimed(pkg)
         }
-        if (closing) close(pkg)
+        if (closing) close(pkg, bedtime)
     }
 
-    private fun close(pkg: String) {
+    // ---- apps that come to the front without a "window opened" event ----
+
+    private val closeLog = CloseLog()
+
+    /**
+     * Some apps come back from the recent apps without announcing a new window (Google Photos does this). Their drawing still
+     * raises "content changed" from their package. Used only as a second way of noticing: when an app that isn't allowed is
+     * drawing and the app we last saw in front is another one, it is treated like a window that just opened.
+     * Cheap in the common case: events from the app already in front return at once.
+     */
+    private fun onContentChanged(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg == memory.frontPkg && memory.frontAllowed) return
+        if (pkg !in world.launchable) return // system UI, keyboards, services: the vast majority of these events
+        val s = settings ?: return
+        if (!s.onboarded || !(s.guard.closeOthers || s.bedtime.enabled)) return
+        val bedtime = bedtimeActive(s)
+        if (!bedtime && !s.guard.closeOthers) return
         val now = SystemClock.uptimeMillis()
+        if (memory.passUntil > now || GuardAccess.passUntil() > now) return
+        val rules = currentRules(s)
+        val w = if (bedtime) world.copy(neverBlock = rules.neverBlock) else world
+        if (GuardPolicy.mayStay(pkg, rules, w)) return
+        // An app we closed a moment ago is still tearing its window down; and one that keeps coming back (a picture-in-picture
+        // video, an overlay) is left alone for a while instead of throwing the user home every few seconds.
+        if (!closeLog.mayCloseAgain(pkg, now)) return
+        if (!steadfastIsHome()) return
+        if (debuggable) android.util.Log.d("SteadfastGuard", "$pkg content-changed without a window event -> BLOCK")
+        memory = memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = false)
+        setTimed(null)
+        close(pkg, bedtime)
+    }
+
+    /**
+     * Bedtime can begin while an app is already open, or the screen can come on with one still in front. Looks at the app in
+     * front and closes it if it isn't allowed. Called when the window opens, on the clock and when the screen comes on.
+     */
+    private fun checkFront() {
+        val s = settings ?: return
+        if (!s.onboarded || !s.bedtime.enabled || !bedtimeActive(s) || !steadfastIsHome()) return
+        val pkg = memory.frontPkg ?: return
+        val rules = currentRules(s)
+        val w = world.copy(neverBlock = rules.neverBlock)
+        if (GuardPolicy.mayStay(pkg, rules, w)) return
+        if (memory.passUntil > SystemClock.uptimeMillis() || GuardAccess.passUntil() > SystemClock.uptimeMillis()) return
+        memory = memory.copy(frontAllowed = false)
+        setTimed(null)
+        close(pkg, true)
+    }
+
+    private val bedtimeCheck = object : Runnable {
+        override fun run() {
+            checkFront()
+            scheduleBedtimeChecks()
+        }
+    }
+
+    /**
+     * While bedtime is switched on, looks again every 15 seconds when the screen is on, and at the exact minute the window
+     * opens, so an app left open at 11:59 is closed at 12:00.
+     */
+    private fun scheduleBedtimeChecks() {
+        main.removeCallbacks(bedtimeCheck)
+        val s = settings ?: return
+        if (!s.onboarded || !s.bedtime.enabled) return
+        val active = bedtimeActive(s)
+        val interactive = getSystemService(PowerManager::class.java)?.isInteractive == true
+        val wait = if (active) { if (interactive) 15_000L else return } else minOf(msToNextMinute() + 500, 60_000L)
+        main.postDelayed(bedtimeCheck, wait)
+    }
+
+    private fun msToNextMinute(): Long {
+        val now = java.time.LocalDateTime.now()
+        return (60 - now.second) * 1000L - now.nano / 1_000_000
+    }
+
+    private fun close(pkg: String, bedtime: Boolean = false) {
+        val now = SystemClock.uptimeMillis()
+        closeLog.record(pkg, now)
         if (now - lastBlockAt > 600) {
             lastBlockAt = now
             performGlobalAction(GLOBAL_ACTION_HOME)
             val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-            Toast.makeText(this, "$label isn't one of your apps", Toast.LENGTH_SHORT).show()
+            val until = settings?.bedtime?.schedule?.endMin
+            val text = if (bedtime && until != null) "Bedtime. $label opens again at ${ProfileSchedules.clock(until)}" else "$label isn't one of your apps"
+            Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
         }
         // Some apps start another screen as they close, or were slow to leave: look again twice as things settle.
         for (wait in longArrayOf(1200, 2800)) main.postDelayed({

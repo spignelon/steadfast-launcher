@@ -30,6 +30,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.LimitLockPolicy
 import app.steadfast.launcher.data.ProfileSchedules
+import app.steadfast.launcher.data.BedtimePolicy
+import app.steadfast.launcher.model.BedtimeSettings
 import app.steadfast.launcher.model.AppPrefs
 import app.steadfast.launcher.model.GeoPlace
 import app.steadfast.launcher.model.WeatherSettings
@@ -59,7 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -92,7 +94,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Overlay pages stacked above the home screen. Empty = just home. */
     val stack = mutableStateListOf<Route>()
 
-    fun push(route: Route) { if (stack.lastOrNull() != route) stack.add(route) }
+    /** True while the bedtime lock is on: no page of Steadfast opens then, only the short list of allowed apps. */
+    fun bedtimeNow(): Boolean = settings.value?.let { BedtimePolicy.isActive(it.bedtime, java.time.LocalDateTime.now()) } == true
+
+    fun push(route: Route) { if (bedtimeNow() && route != Route.ONBOARDING) return; if (stack.lastOrNull() != route) stack.add(route) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
     fun popToHome() = stack.clear()
 
@@ -555,12 +560,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateGuard(f: (app.steadfast.launcher.model.GuardSettings) -> app.steadfast.launcher.model.GuardSettings) =
         update { it.copy(guard = f(it.guard)) }
 
+    /**
+     * Changes the bedtime lock if the rules allow it right now (nothing while it is on, only stricter changes from an hour
+     * before it starts). Returns false, with a short explanation, when it is refused.
+     */
+    fun updateBedtime(f: (BedtimeSettings) -> BedtimeSettings): Boolean {
+        val cur = settings.value ?: return false
+        val new = BedtimePolicy.clean(f(cur.bedtime))
+        val t = java.time.LocalDateTime.now()
+        if (!BedtimePolicy.canChange(cur.bedtime, new, t)) { toast(BedtimePolicy.refusal(cur.bedtime, t)); return false }
+        update { s ->
+            val n = BedtimePolicy.clean(f(s.bedtime))
+            if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now())) s.copy(bedtime = n) else s
+        }
+        return true
+    }
+
     fun setTimerApp(pkg: String, on: Boolean) = updateGuard { it.copy(timerPkgs = if (on) it.timerPkgs + pkg else it.timerPkgs - pkg) }
 
     /** [limit] null = "no count": the apps you picked are the ones, and more can only come through the delay. */
-    fun finishOnboarding(limit: Int?, apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null) = update { s ->
+    fun finishOnboarding(limit: Int?, apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null, bedtime: Boolean = false) = update { s ->
         s.copy(
             onboarded = true,
+            bedtime = if (bedtime) s.bedtime.copy(enabled = true) else s.bedtime,
             guard = guard?.let { g -> if (g.timer && g.timerPkgs.isEmpty()) g.copy(timerPkgs = apps.filter { !it.isShortcut }.mapTo(HashSet()) { it.pkg }) else g } ?: s.guard,
             profiles = s.profiles.map {
                 if (it.id == s.activeProfile) it.copy(limit = limit ?: maxOf(apps.size, 1), unlimited = limit == null, apps = apps, lock = LimitLock(changed = now())) else it
