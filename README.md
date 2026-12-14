@@ -16,7 +16,7 @@ Steadfast shows only the apps you choose, puts a **mindful breathing pause** in 
 </p>
 
 <p align="center">
-  Kotlin · Jetpack Compose · Android 8.0+ · about 1.8 MB · no Google Play Services
+  Kotlin · Jetpack Compose · Android 8.0+ · about 2 MB · no Google Play Services
 </p>
 
 ## Mindful pause
