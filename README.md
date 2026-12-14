@@ -27,15 +27,14 @@ Long-press an app on your home screen and pick a 5, 10 or 30 second pause. From 
 
 To keep your home screen the way you chose it, changes that add access are slowed down, while removing is instant.
 
-On setup you either pick a **number** of apps (3 to 30) or **just pick the apps you want** with no count. After that, the launcher shows those apps and nothing else.
+On setup you **pick the apps you want**, as many or as few as you like, and choose how long a new app has to wait (2 days or more). After that, the launcher shows those apps and nothing else.
 
 | You want to… | What happens |
 | --- | --- |
 | **Remove** an app, or go back to a system default | Instant |
-| **Add** an app to home | Waits **7 days**, you **confirm**, then it waits **3 more** |
-| **Change** the clock, calendar, weather or a gesture app | Same 7 + 3 days, so Instagram can't become your "calendar" |
-| **Raise** the app limit | Locked for 7 days (an emergency unlock makes you wait 10 minutes) |
-| Change your mind while waiting | **Cancel** any time, or **start over** during the first 7 days |
+| **Add** an app to home | Waits **2 days** at least (you pick the wait at setup and can add a day at a time later, never take one off). When it is over you get a notification, and you **add** the app or **decline** it. Nothing is added by itself |
+| **Change** the clock, calendar, weather or a gesture app | Same wait (48 hours or more), so Instagram can't become your "calendar" |
+| Change your mind while waiting | **Cancel** any time |
 
 Search only finds apps already on your home screen, and a backup restore can't be used to sneak apps in: anything it would add becomes a normal waiting request.
 
@@ -60,7 +59,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - A large clock and date. Tap the clock for alarms and the date for your calendar, or pick other apps (after the delay)
 - Phone, search and camera in a bottom bar, and a one-tap **focus mode** that hides the apps you marked as distracting
 - **Arrange** your apps by dragging them into order (Settings > Arrange home apps)
-- **Profiles** such as Work, Personal or Trading, each with its own apps, limit and focus list. Switch with chips on the home screen, or by a day-and-time schedule
+- **Profiles** such as Work, Personal or Trading, each with its own apps and focus list. Switch with chips on the home screen, or by a day-and-time schedule
 - **Mindful pause**: an optional 5, 10 or 30 second breathing countdown before chosen apps open
 - Rename any app from its long-press menu
 - **App guard**, a **floating usage timer** and a **bedtime lock** (optional, Accessibility permission): close apps you didn't choose, see today's time on the apps you pick, and keep only the essentials open at night

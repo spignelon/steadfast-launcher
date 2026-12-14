@@ -4,7 +4,6 @@ import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.GestureAction
 import app.steadfast.launcher.model.GestureSettings
 import app.steadfast.launcher.model.GestureType
-import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Note
 import app.steadfast.launcher.model.PendingApp
 import app.steadfast.launcher.model.Profile
@@ -33,10 +32,8 @@ class Gen(val seed: Int) {
     }
 
     fun profile(id: String): Profile {
-        val limit = r.nextInt(BackupCodec.MIN_LIMIT, BackupCodec.MAX_LIMIT + 1)
-        val unlimited = r.nextInt(4) == 0
-        val apps = List(r.nextInt(0, if (unlimited) 15 else limit + 1)) { app() }.distinctBy { it.key }
-        return Profile(id, "Profile $id", apps, limit, unlimited, lock = if (r.nextBoolean()) LimitLock(stamp()) else null)
+        val apps = List(r.nextInt(0, 15)) { app() }.distinctBy { it.key }
+        return Profile(id, "Profile $id", apps)
     }
 
     fun gesture(): GestureAction = when (r.nextInt(4)) {
@@ -50,10 +47,10 @@ class Gen(val seed: Int) {
         val profiles = ids.map(::profile)
         val pending = List(r.nextInt(0, 6)) {
             val slot = Slot.entries.random(r)
-            PendingApp("p${r.nextInt(1000)}", slot, app(), if (slot == Slot.HOME) ids.random(r) else null, requestedAt = stamp(), confirmedAt = if (r.nextBoolean()) null else stamp())
+            PendingApp("p${r.nextInt(1000)}", slot, app(), if (slot == Slot.HOME) ids.random(r) else null, requestedAt = stamp(), waitHours = (2..9).random(r) * 24)
         }.distinctBy { it.id }
         return Settings(
-            onboarded = true, profiles = profiles, activeProfile = ids.random(r), pending = pending,
+            onboarded = true, profiles = profiles, activeProfile = ids.random(r), pending = pending, addWaitHours = (2..9).random(r) * 24,
             clockApp = appOrNull(), calendarApp = appOrNull(), weatherApp = appOrNull(),
             gestures = GestureSettings(gesture(), gesture(), gesture(), gesture(), gesture()),
         )
@@ -62,4 +59,11 @@ class Gen(val seed: Int) {
     private val chars = "abcXYZ 012 \n\t\"\\/{}[]é漢🙂<>&'"
     fun text(max: Int = 40) = String(CharArray(r.nextInt(0, max)) { chars.random(r) })
     fun note() = Note("n${r.nextInt(100)}", text(20), text(200), r.nextBoolean(), r.nextLong(0, 1_000_000))
+}
+
+/** What a person who accepts every request that is ready would end up with (the app never adds anything by itself). */
+fun acceptReady(s: app.steadfast.launcher.model.Settings, now: app.steadfast.launcher.model.Stamp): app.steadfast.launcher.model.Settings {
+    var out = s
+    for (p in s.pending) if (CoolingOffPolicy.isReady(p, now)) out = CoolingOffPolicy.accept(out, p.id, now).first
+    return out
 }

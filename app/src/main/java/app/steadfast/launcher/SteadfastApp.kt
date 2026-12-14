@@ -10,7 +10,11 @@ import app.steadfast.launcher.data.UsageStore
 import app.steadfast.launcher.data.LocationProvider
 import app.steadfast.launcher.data.WeatherRepository
 import app.steadfast.launcher.data.WeatherStore
+import app.steadfast.launcher.requests.RequestNotifier
 import app.steadfast.launcher.timer.TimerScheduler
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +46,8 @@ class SteadfastApp : Application() {
         private set
     lateinit var safeWebMonitor: app.steadfast.launcher.safeweb.SafeWebMonitor
         private set
+    lateinit var requests: RequestNotifier
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -53,11 +59,18 @@ class SteadfastApp : Application() {
         usage = UsageStore(this)
         location = LocationProvider(this)
         timerScheduler = TimerScheduler(this, timer).also { it.createChannel() }
+        requests = RequestNotifier(this, settings).also { it.createChannel() }
         apps = AppRepository(this, appScope)
         apps.start()
         safeWebMonitor = app.steadfast.launcher.safeweb.SafeWebMonitor(this, appScope, settings.data.map { it.safeWeb }.distinctUntilChanged())
         safeWebMonitor.start()
         // Alarms are lost when the phone restarts: finish what is due and arm the next one.
         appScope.launch(Dispatchers.IO) { runCatching { timerScheduler.handleDue() } }
+        // Same for the apps waiting to be added: tell the person about any whose wait ended, and keep one alarm armed for the next.
+        appScope.launch(Dispatchers.IO) { runCatching { requests.handleDue() } }
+        appScope.launch(Dispatchers.IO) {
+            settings.data.map { s -> s.pending.map { Triple(it.id, it.requestedAt, it.waitHours) to it.notified } }.distinctUntilChanged()
+                .collect { runCatching { requests.reschedule(settings.data.first().pending) } }
+        }
     }
 }

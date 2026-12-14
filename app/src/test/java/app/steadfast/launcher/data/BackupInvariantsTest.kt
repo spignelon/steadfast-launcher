@@ -26,19 +26,14 @@ class BackupInvariantsTest {
             val out = BackupCodec.merge(current, backup, now, freshInstall = false)
             val tag = "seed $seed"
 
-            // Home apps: a profile can only keep apps it already had; limits never rise; no-count can't switch on.
+            // Home apps: a profile can only keep apps it already had.
             for (p in out.profiles) {
                 val local = current.profiles.firstOrNull { it.id == p.id }
                 if (local == null) {
                     assertTrue("$tag: new profile must come back empty", p.apps.isEmpty())
-                    assertTrue("$tag: new profile limit", p.limit <= current.profile.limit)
-                    if (p.unlimited) assertTrue("$tag: no-count needs both sides", current.profile.unlimited)
                 } else {
                     val had = local.apps.map { it.key }.toSet()
                     assertTrue("$tag: ${p.id} gained an app", p.apps.all { it.key in had })
-                    if (p.unlimited) assertTrue("$tag: no-count switched on", local.unlimited)
-                    if (!local.unlimited) assertTrue("$tag: ${p.id} limit rose", p.limit <= local.limit)
-                    if (!p.unlimited) assertTrue("$tag: over the limit", p.apps.size <= p.limit)
                 }
             }
 
@@ -59,6 +54,7 @@ class BackupInvariantsTest {
             check("right", out.gestures.swipeRight, current.gestures.swipeRight)
             check("double", out.gestures.doubleTap, current.gestures.doubleTap)
 
+            assertTrue("$tag: the wait for new apps got shorter", out.addWaitHours >= current.addWaitHours)
             // Requests already waiting are untouched; every new one starts its full wait now.
             val ids = out.profiles.map { it.id }.toSet()
             val keptBefore = current.pending.filter { it.slot != Slot.HOME || it.profileId in ids }
@@ -68,7 +64,7 @@ class BackupInvariantsTest {
                 if (before != null) assertEquals("$tag: ${p.id} was altered", before, p)
                 else {
                     assertEquals("$tag: new request wait", now, p.requestedAt)
-                    assertEquals("$tag: new request confirmed", null, p.confirmedAt)
+                    assertEquals("$tag: new request uses the longer wait", out.addWaitHours, p.waitHours)
                 }
             }
             assertTrue("$tag: lost a waiting request", keptBefore.all { b -> out.pending.any { it.id == b.id } } || out.pending.size >= CoolingOffPolicy.MAX_PENDING)
@@ -83,8 +79,7 @@ class BackupInvariantsTest {
             val now = g.stamp()
             val out = BackupCodec.merge(Settings(), g.settings(now), now, freshInstall = true)
             assertTrue("seed $seed", out.onboarded)
-            assertTrue("seed $seed", out.pending.all { it.requestedAt == now && it.confirmedAt == null })
-            assertTrue("seed $seed", out.profiles.all { it.lock?.changed == now })
+            assertTrue("seed $seed", out.pending.all { it.requestedAt == now })
         }
     }
 
@@ -94,7 +89,7 @@ class BackupInvariantsTest {
             val once = BackupCodec.sanitize(s)
             assertEquals("seed $seed", once, BackupCodec.sanitize(once))
             assertTrue(once.profiles.size in 1..BackupCodec.MAX_PROFILES)
-            assertTrue(once.profiles.all { it.limit in BackupCodec.MIN_LIMIT..BackupCodec.MAX_LIMIT && it.name.length <= 24 && it.name.isNotBlank() })
+            assertTrue(once.profiles.all { it.apps.size <= BackupCodec.MAX_APPS && it.name.length <= 24 && it.name.isNotBlank() })
             assertTrue(once.profiles.any { it.id == once.activeProfile })
         }
     }

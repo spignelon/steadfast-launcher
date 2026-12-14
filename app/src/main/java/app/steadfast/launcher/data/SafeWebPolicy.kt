@@ -16,7 +16,7 @@ import app.steadfast.launcher.model.Stamp
  * refresh by asking again.
  */
 object SafeWebPolicy {
-    const val WAIT_MS = CoolingOffPolicy.WAIT_MS
+    const val WAIT_MS = 7L * 24 * 60 * 60 * 1000
     const val MAX_PENDING = 4
 
     enum class Phase { WAITING, READY }
@@ -28,9 +28,9 @@ object SafeWebPolicy {
     fun privateDnsHost(level: SafeWebLevel): String = if (level == SafeWebLevel.FAMILY) HOST_FAMILY else HOST_ADULT_ONLY
 
     fun phase(p: PendingSafeWeb, now: Stamp): Phase =
-        if (LimitLockPolicy.elapsedSince(p.requestedAt, now) >= WAIT_MS) Phase.READY else Phase.WAITING
+        if (CoolingOffPolicy.elapsedSince(p.requestedAt, now) >= WAIT_MS) Phase.READY else Phase.WAITING
 
-    fun remainingMs(p: PendingSafeWeb, now: Stamp): Long = (WAIT_MS - LimitLockPolicy.elapsedSince(p.requestedAt, now)).coerceAtLeast(0L)
+    fun remainingMs(p: PendingSafeWeb, now: Stamp): Long = (WAIT_MS - CoolingOffPolicy.elapsedSince(p.requestedAt, now)).coerceAtLeast(0L)
 
     /** True when going from [old] to [new] weakens the protection. Nothing counts as weaker while it is off. */
     fun isLoosening(old: SafeWebSettings, new: SafeWebSettings): Boolean {

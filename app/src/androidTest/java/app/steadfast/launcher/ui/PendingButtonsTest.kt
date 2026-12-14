@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import app.steadfast.launcher.data.CoolingOffPolicy.Phase
 import app.steadfast.launcher.model.ThemeSettings
 import app.steadfast.launcher.ui.settings.PendingButtons
 import app.steadfast.launcher.ui.theme.SteadfastTheme
@@ -18,42 +17,43 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-/** The waiting-request buttons used to be cut off ("CAN") in a theme with wide capitals or at a large text size. */
+/** The request buttons used to be cut off ("CAN") in a theme with wide capitals or at a large text size. */
 class PendingButtonsTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun show(phase: Phase, widthDp: Int, fontScale: Float = 1f, confirm: () -> Unit = {}, over: () -> Unit = {}, cancel: () -> Unit = {}) =
+    private fun show(ready: Boolean, widthDp: Int, fontScale: Float = 1f, add: () -> Unit = {}, decline: () -> Unit = {}, cancel: () -> Unit = {}) =
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                SteadfastTheme(ThemeSettings()) { PendingButtons(phase, Modifier.width(widthDp.dp), confirm, over, cancel) }
+                SteadfastTheme(ThemeSettings()) { PendingButtons(ready, Modifier.width(widthDp.dp), add, decline, cancel) }
             }
         }
 
-    @Test fun readyShowsAllThreeEvenWhenNarrowAndLarge() {
-        show(Phase.READY, widthDp = 220, fontScale = 2f)
-        for (t in listOf("Confirm", "Start over", "Cancel")) rule.onNodeWithText(t).assertIsDisplayed()
+    @Test fun readyShowsAddAndDeclineEvenWhenNarrowAndLarge() {
+        show(ready = true, widthDp = 160, fontScale = 2f)
+        rule.onNodeWithText("Add").assertIsDisplayed()
+        rule.onNodeWithText("Decline").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").assertDoesNotExist()
     }
 
-    @Test fun waitingHasNoConfirm() {
-        show(Phase.WAITING, widthDp = 320)
-        rule.onNodeWithText("Start over").assertIsDisplayed()
+    @Test fun waitingOnlyAllowsCancel() {
+        show(ready = false, widthDp = 320)
         rule.onNodeWithText("Cancel").assertIsDisplayed()
-        rule.onNodeWithText("Confirm").assertDoesNotExist()
+        rule.onNodeWithText("Add").assertDoesNotExist()
+        rule.onNodeWithText("Decline").assertDoesNotExist()
     }
 
-    @Test fun settlingOnlyAllowsCancel() {
-        show(Phase.SETTLING, widthDp = 320)
-        rule.onNodeWithText("Cancel").assertIsDisplayed()
-        rule.onNodeWithText("Confirm").assertDoesNotExist()
-        rule.onNodeWithText("Start over").assertDoesNotExist()
-    }
-
-    @Test fun eachButtonCallsItsOwnAction() {
+    @Test fun addAndDeclineCallTheirOwnActions() {
         val calls = mutableListOf<String>()
-        show(Phase.READY, 400, confirm = { calls += "confirm" }, over = { calls += "over" }, cancel = { calls += "cancel" })
+        show(true, 400, add = { calls += "add" }, decline = { calls += "decline" }, cancel = { calls += "cancel" })
+        rule.onNodeWithText("Add").performClick()
+        rule.onNodeWithText("Decline").performClick()
+        assertEquals(listOf("add", "decline"), calls)
+    }
+
+    @Test fun cancelCallsItsOwnAction() {
+        val calls = mutableListOf<String>()
+        show(false, 400, add = { calls += "add" }, decline = { calls += "decline" }, cancel = { calls += "cancel" })
         rule.onNodeWithText("Cancel").performClick()
-        rule.onNodeWithText("Start over").performClick()
-        rule.onNodeWithText("Confirm").performClick()
-        assertEquals(listOf("cancel", "over", "confirm"), calls)
+        assertEquals(listOf("cancel"), calls)
     }
 }

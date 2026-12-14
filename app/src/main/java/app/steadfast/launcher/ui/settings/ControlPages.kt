@@ -147,7 +147,7 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
                 onClick = if (active) null else ({ vm.switchProfile(prof.id) }),
             )
             SettingRow(
-                "Choose apps", if (prof.unlimited) "${prof.apps.size} apps" else "${prof.apps.size} of ${prof.limit}",
+                "Choose apps", prof.countLabel(),
                 onClick = { vm.switchProfile(prof.id); vm.push(Route.PICKER) },
             ) { Chevron() }
 
@@ -167,12 +167,12 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
 
             if (s.profiles.size > 1) {
                 SectionLabel("Danger zone")
-                SettingRow("Delete profile", "Removes its app list and limit", onClick = { confirmDelete = true })
+                SettingRow("Delete profile", "Removes its app list", onClick = { confirmDelete = true })
             }
         }
         SheetHost(confirmDelete, { confirmDelete = false }) {
             Text("Delete “${prof.name}”?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(8.dp))
-            Text("Its home apps and limit are removed. Your installed apps are not affected.", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+            Text("Its home apps are removed. Your installed apps are not affected.", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
             SheetAction("Delete", SIcons.Trash, danger = true) { confirmDelete = false; vm.deleteProfile(prof.id) }
             SheetAction("Keep it", SIcons.Back) { confirmDelete = false }
         }

@@ -45,7 +45,7 @@ import app.steadfast.launcher.ui.theme.SteadfastTheme
  * A browser asked the home app to take a pinned shortcut (a web app installed from Brave, Chrome's "Add to Home screen"…).
  *
  * Accepting only puts it in the list of apps you can choose from. Getting it onto the home screen still goes through the
- * usual 7 + 3 day wait, so this is not a way around that rule. Only shortcuts are accepted: widgets are refused.
+ * usual wait, so this is not a way around that rule. Only shortcuts are accepted: widgets are refused.
  */
 class PinShortcutActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,7 +71,7 @@ class PinShortcutActivity : ComponentActivity() {
             if (ok) app.apps.scheduleRefresh(immediate = true)
             Toast.makeText(
                 this,
-                if (ok) "Added to your app list. Choosing it for home still waits 7 days." else "Couldn't add it. Steadfast has to be your home app.",
+                if (ok) "Added to your app list. Choosing it for home still has to wait before it can be added." else "Couldn't add it. Steadfast has to be your home app.",
                 Toast.LENGTH_LONG,
             ).show()
             finish()
@@ -109,7 +109,7 @@ class PinShortcutActivity : ComponentActivity() {
                             }
                         }
                         Text(
-                            "It will show up in Choose your apps. Putting it on your home screen still takes 7 days, then you confirm, then 3 more.",
+                            "It will show up in Choose your apps. Putting it on your home screen still has to wait (2 days or more) before you can add it.",
                             color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 16.dp),
                         )
                         Spacer(Modifier.height(20.dp))
