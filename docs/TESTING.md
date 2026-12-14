@@ -70,12 +70,13 @@ every decision under the tag `SteadfastGuard` (`adb logcat -s SteadfastGuard`):
 
 ### Safe web
 
-- Logic (all JVM): `safeweb/dns/*Test` (`DomainFilterTest` also checks the shipped list: known adult sites blocked, about 85 popular sites
-  not), `UpstreamClientTest` (real loopback servers), `SafeWebPolicyTest`, `SafeWebInvariantsTest` (random action sequences: nothing weaker
+- Logic (all JVM): `safeweb/dns/*Test` (`DomainFilterTest` also checks a real snapshot of the list kept in `src/test/resources`: known adult sites blocked, about 85 popular sites
+  not), `HostsParserTest`, `BlocklistTest` (download, size checks, keep-the-old-list, only https GitHub raw), `UpstreamClientTest` (real loopback servers), `SafeWebPolicyTest`, `SafeWebInvariantsTest` (random action sequences: nothing weaker
   without 7 days and a confirmation), `SafeWebBackupTest`, and the "Safe web is down" cases in `GuardPolicyTest`.
 - By hand on an emulator (debug build; `adb shell appops set app.steadfast.launcher.debug ACTIVATE_VPN allow` skips the VPN dialog, or
   leave it to see the real one):
-  1. Settings > Stay on track > Safe web > Allow the filter. `adb shell ping -c1 <name>`: an adult site gives "unknown host", `wikipedia.org`
+  1. Settings > Stay on track > Safe web > Allow the filter (it downloads the list first; the emulator needs internet; the stored list is
+     `files/safeweb/list.bin`, delete it to see the "waiting for its list" path). `adb shell ping -c1 <name>`: an adult site gives "unknown host", `wikipedia.org`
      resolves, `www.google.com` resolves to `forcesafesearch.google.com` (Family-friendly) or to itself (Adult sites only),
      `use-application-dns.net` and `dns.google` fail, `ping 8.8.8.8` gets nothing, `nc 1.1.1.1 443` is refused.
   2. `adb shell appops set app.steadfast.launcher.debug ACTIVATE_VPN deny` (another VPN taking over): after about 20 s the home screen

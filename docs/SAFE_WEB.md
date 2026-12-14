@@ -6,8 +6,10 @@ from the app guard and from bedtime: switch it on in **Settings > Stay on track 
 ## What it does
 
 Every app starts a visit to a site by asking the phone's DNS for the site's address. Safe web answers "no such site" for the adult
-sites in a list that ships inside the app (about 47,000 names, from [StevenBlack/hosts](https://github.com/StevenBlack/hosts)). It does
-not see pages, searches, messages or what you type, and it sends nothing anywhere.
+sites on a list. The list is **not part of the app**: when you set up the filter on this phone, Steadfast downloads the open
+[StevenBlack/hosts](https://github.com/StevenBlack/hosts) "porn only" list from GitHub (about 2 MB, `raw.githubusercontent.com` only, over
+https), turns it into a small hashed list on the phone (about 47,000 names) and refreshes it about once a week. It does not see pages,
+searches, messages or what you type, and the only thing it ever downloads is that list.
 
 Two levels, chosen at setup:
 
@@ -80,12 +82,15 @@ Steadfast's own home screen changes.
 - Lookups the filter lets through go to your network's usual DNS server, unencrypted, exactly as they did before.
 - A picture-in-picture or already open page of a blocked site isn't closed; the next lookup fails.
 - A web app shortcut from a browser follows the same rules as the browser.
-- The list is a snapshot from the day it was built (13 December 2026) and only changes with an app update. Regenerate it with
-  `python3 tools/blocklist/build.py <hosts file>` (the output defaults to the asset path).
+- The list needs a first download, so the filter can't be set up offline (Private DNS can). If a weekly refresh fails the old list stays;
+  a refresh that is too small or less than half the size of the current one is refused. If the list is ever missing the filter doesn't
+  start and Safe web counts as not working (apps other than the essentials stay closed) until it has been downloaded again.
+- Whoever runs the list's source could change what it blocks. The app only ever uses it to hide sites (never to allow one), a built-in set of
+  big shared platforms is never blocked as a whole, and the size check above stops a sudden wipe or flood.
 
 ## Code map
 
-- `safeweb/dns/`: `DomainFilter` (hashed list), `DnsFilter` (decides block / rewrite / forward, using dnsjava), `SafeSearchMap`, `DohGuard`,
+- `safeweb/Blocklist.kt` (download, check, store, weekly refresh), `safeweb/dns/HostsParser.kt` (hosts file to hashed list), `safeweb/dns/`: `DomainFilter` (hashed list), `DnsFilter` (decides block / rewrite / forward, using dnsjava), `SafeSearchMap`, `DohGuard`,
   `IpPacket`, `PacketRouter`, `DnsResponder` (pure, tested on the JVM).
 - `safeweb/`: `SafeWebVpnService`, `DnsTunnel` (poll loop), `UpstreamClient`, `NetworkTracker`, `SafeWebMonitor` (is it down?),
   `SafeWebController`, `SafeWebStrict`, `PrivateDnsCheck`.

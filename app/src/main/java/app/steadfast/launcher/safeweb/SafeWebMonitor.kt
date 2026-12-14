@@ -42,6 +42,8 @@ class SafeWebMonitor(private val context: Context, private val scope: CoroutineS
     private val gate = DownGate(GRACE_MS)
     private var lastEnsure = 0L
     private var lastHeal = 0L
+    private val listing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var lastListTry = -Blocklist.STALE_MS
     private val healing = java.util.concurrent.atomic.AtomicBoolean(false)
     private var lastStrict = -STRICT_MS
 
@@ -94,12 +96,23 @@ class SafeWebMonitor(private val context: Context, private val scope: CoroutineS
         }
     }
 
+    /** Keeps the downloaded list fresh (about weekly) and fetches it when it is missing. Quiet in the background, never twice at once. */
+    private fun refreshList(s: SafeWebSettings) {
+        if (!s.enabled || s.method != SafeWebMethod.LOCAL_VPN) return
+        if (!Blocklist.needsRefresh(context)) return
+        if (!Blocklist.mayTry(hasList = Blocklist.current.value != null || Blocklist.file(context).isFile, sinceLastAttemptMs = SystemClock.elapsedRealtime() - lastListTry)) return
+        if (!listing.compareAndSet(false, true)) return
+        lastListTry = SystemClock.elapsedRealtime()
+        scope.launch(Dispatchers.IO) { try { Blocklist.ensure(context, force = true) } finally { listing.set(false) } }
+    }
+
     private fun evaluate() {
         val s = current
         heal(s)
         val raw = SafeWebPolicy.isDown(s, SafeWebState.running.value, _privateDns.value)
         val now = SystemClock.elapsedRealtime()
         _down.value = gate.update(raw, now)
+        refreshList(s)
         if (raw && s.method == SafeWebMethod.LOCAL_VPN && now - lastEnsure > ENSURE_MS) {
             lastEnsure = now
             SafeWebController.ensure(context, s)

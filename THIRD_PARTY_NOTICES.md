@@ -4,11 +4,12 @@ Steadfast's own code is under the PolyForm Shield License 1.0.0 (see LICENSE.md)
 
 ## Adult-site list
 
-`app/src/main/assets/safeweb/porn.bin` is built by `tools/blocklist/build.py` from the "porn only" hosts file of
-[StevenBlack/hosts](https://github.com/StevenBlack/hosts) (only the site names, hashed and de-duplicated). That file merges several
+The adult-site list is not shipped in the app. Safe web downloads the "porn only" hosts file of
+[StevenBlack/hosts](https://github.com/StevenBlack/hosts) from GitHub when the filter is set up, and keeps only the site names, hashed and
+de-duplicated, on the phone (`Blocklist.kt`, `HostsParser.kt`). A snapshot of it is used as a test fixture. That file merges several
 public lists: hostsVN (bigdargon), Clefspeare13/pornhosts, Snuff hosts, Sinfonietta, Tiuxo and brijrajparmar27. Most are MIT licensed;
 the lists by brijrajparmar27 and Tiuxo are CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Their authors are credited here as that licence asks.
-The list was changed by this project: names only, hashed, with subdomains of an already listed site removed and a few large shared
+The list is changed on the phone: names only, hashed, with subdomains of an already listed site removed and a few large shared
 platforms left out.
 
 StevenBlack/hosts licence:

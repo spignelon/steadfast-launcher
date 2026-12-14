@@ -9,7 +9,7 @@ import java.io.InputStream
  * name that merely ends in the same letters (`notexample.com`).
  *
  * The list is a sorted array of 64-bit hashes (FNV-1a), about 6 bytes per domain, searched with a binary search. It is built
- * by tools/blocklist/build.py from StevenBlack's hosts file. A hash match on a name that is not listed has a chance of about
+ * on the phone (HostsParser) from a hosts file downloaded from GitHub (StevenBlack). A hash match on a name that is not listed has a chance of about
  * one in 10^14 for a list this size, which is why no names are stored.
  */
 class DomainFilter(private val hashes: LongArray) {
@@ -54,7 +54,7 @@ class DomainFilter(private val hashes: LongArray) {
             return h
         }
 
-        /** Reads the file written by tools/blocklist/build.py. Throws if it is not that format. */
+        /** Reads the file written by HostsParser. Throws if it is not that format. */
         fun read(input: InputStream): DomainFilter {
             val din = DataInputStream(input.buffered())
             val magic = ByteArray(4); din.readFully(magic)

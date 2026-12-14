@@ -54,6 +54,8 @@ class SafeWebVpnService : VpnService() {
     private var network: NetworkTracker? = null
     @Volatile private var filter: DnsFilter = DnsFilter(DomainFilter(LongArray(0)), family = false)
     private var filterLevel: SafeWebLevel? = null
+    private var filterList: DomainFilter? = null
+    @Volatile private var list: DomainFilter? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -93,13 +95,16 @@ class SafeWebVpnService : VpnService() {
         val s0 = app.settings.data.first().safeWeb
         if (!setup && !(s0.enabled && s0.method == SafeWebMethod.LOCAL_VPN)) { stopForegroundCompat(); stopSelf(); return }
 
-        val list = try { withContext(Dispatchers.IO) { Blocklist.get(this@SafeWebVpnService) } } catch (e: Exception) {
-            // Without its list the filter would only pretend to work: say so and stay down.
-            Log.e(TAG, "blocklist unreadable", e)
-            alert("Safe web can't start", "Its list of sites couldn't be read. Reinstall Steadfast.")
+        // The list is downloaded when the filter is set up; if it is missing (or damaged) try once more now.
+        val first = withContext(Dispatchers.IO) { if (Blocklist.ensure(this@SafeWebVpnService)) Blocklist.load(this@SafeWebVpnService) else null }
+        if (first == null) {
+            // Without its list the filter would only pretend to work: say so and stay down. The monitor tries again later.
+            Log.w(TAG, "no blocklist yet")
+            alert("Safe web is waiting for its list", "Connect to the internet and open Steadfast. It downloads the list and starts the filter.")
             SafeWebState.down(); stopForegroundCompat(); stopSelf(); return
         }
-        setFilter(list, if (s0.enabled && s0.method == SafeWebMethod.LOCAL_VPN) s0.level else (setupLevel ?: s0.level))
+        list = first
+        setFilter(if (s0.enabled && s0.method == SafeWebMethod.LOCAL_VPN) s0.level else (setupLevel ?: s0.level))
 
         val tracker = NetworkTracker(this) { best -> runCatching { setUnderlyingNetworks(best?.let { arrayOf(it) }) } }
         network = tracker
@@ -120,9 +125,13 @@ class SafeWebVpnService : VpnService() {
             app.settings.data.collect { s ->
                 val sw = s.safeWeb
                 val settingUp = setup && System.currentTimeMillis() <= setupDeadline
-                if (sw.enabled && sw.method == SafeWebMethod.LOCAL_VPN) setFilter(list, sw.level)
+                if (sw.enabled && sw.method == SafeWebMethod.LOCAL_VPN) setFilter(sw.level)
                 else if (!settingUp) { stopTunnel(); stopForegroundCompat(); stopSelf() }
             }
+        }
+        // A refreshed list takes effect at once.
+        val follow = scope.launch {
+            Blocklist.current.collect { l -> if (l != null && l !== list) { list = l; filterLevel?.let { setFilter(it) } } }
         }
         val setupGuard = if (setup) scope.launch {
             delay(SETUP_MS + 1_000)
@@ -154,15 +163,16 @@ class SafeWebVpnService : VpnService() {
                 delay((1_000L shl minOf(failures, 5)).coerceAtMost(30_000L))
             }
         } finally {
-            watch.cancel(); setupGuard?.cancel()
+            watch.cancel(); follow.cancel(); setupGuard?.cancel()
             tracker.stop(); network = null
         }
     }
 
-    private fun setFilter(list: DomainFilter, level: SafeWebLevel) {
-        if (level == filterLevel) return
-        filterLevel = level
-        filter = DnsFilter(list, family = level == SafeWebLevel.FAMILY)
+    private fun setFilter(level: SafeWebLevel) {
+        val l = list ?: return
+        if (level == filterLevel && l === filterList) return
+        filterLevel = level; filterList = l
+        filter = DnsFilter(l, family = level == SafeWebLevel.FAMILY)
     }
 
     private fun establish(): ParcelFileDescriptor? {
@@ -197,7 +207,7 @@ class SafeWebVpnService : VpnService() {
         runCatching { pfd?.close() }; pfd = null
         network?.stop(); network = null
         SafeWebState.down(revoked)
-        filterLevel = null
+        filterLevel = null; filterList = null
     }
 
     // ---- notification ----

@@ -39,6 +39,7 @@ import app.steadfast.launcher.model.SafeWebMethod
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.Stamp
 import app.steadfast.launcher.safeweb.PrivateDnsCheck
+import app.steadfast.launcher.safeweb.Blocklist
 import app.steadfast.launcher.safeweb.SafeWebController
 import app.steadfast.launcher.safeweb.SafeWebState
 import app.steadfast.launcher.safeweb.SafeWebStrict
@@ -73,7 +74,7 @@ internal fun strengthText(s: SafeWebPolicy.Strength): String = when (s) {
 }
 
 /** What the setup is waiting for after the user chose a method. */
-private enum class Wait { NONE, VPN, DNS, UPGRADE }
+private enum class Wait { NONE, LIST, VPN, DNS, UPGRADE }
 
 @Composable
 fun SafeWebPage(vm: AppViewModel, s: Settings) {
@@ -95,6 +96,7 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
     var power by remember { mutableStateOf(false) }
     // what is waiting to be switched on after the VPN is allowed, when Safe web is already on (changing method to the filter)
     var switchToVpn by remember { mutableStateOf(false) }
+    var listError by remember { mutableStateOf<String?>(null) }
     var upgradeStatus by remember { mutableStateOf(PrivateDnsStatus.UNKNOWN) }
 
     var deviceOwner by remember { mutableStateOf(SafeWebStrict.isDeviceOwner(context)) }
@@ -117,8 +119,20 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
         if (i == null) { SafeWebController.start(context, setup = true, level = level); waiting = Wait.VPN } else consent.launch(i)
     }
 
+    /** Downloads the list (the first time), then asks Android to allow the VPN and starts the filter. */
+    fun begin() { listError = null; waiting = Wait.LIST }
+
     // Wait for the filter to be up, then switch Safe web on (or the method over to it).
     LaunchedEffect(waiting) {
+        if (waiting == Wait.LIST) {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Blocklist.ensure(context, force = Blocklist.load(context) == null) }
+            if (ok) { waiting = Wait.NONE; startLocal() }
+            else {
+                waiting = Wait.NONE; switchToVpn = false
+                listError = "Couldn't download the list. Check your internet connection and try again."
+                Toast.makeText(context, "Couldn't download the list", Toast.LENGTH_SHORT).show()
+            }
+        }
         if (waiting == Wait.VPN) {
             val ok = kotlinx.coroutines.withTimeoutOrNull(15_000) { SafeWebState.running.first { it } } != null
             if (ok) {
@@ -167,14 +181,16 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
 
                 if (method == SafeWebMethod.PRIVATE_DNS) PrivateDnsSteps(level, dns, secure, ::copy, waiting == Wait.DNS)
 
+                listError?.let { Text(it, color = p.accent, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) }
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.padding(horizontal = 24.dp)) {
                     PillButton(
-                        when { waiting != Wait.NONE -> "Checking…"; method == SafeWebMethod.LOCAL_VPN -> "Allow the filter and turn on"; else -> "I've set it, check now" },
-                        { if (method == SafeWebMethod.LOCAL_VPN) startLocal() else waiting = Wait.DNS },
+                        when { waiting == Wait.LIST -> "Downloading the list…"; waiting != Wait.NONE -> "Checking…"; method == SafeWebMethod.LOCAL_VPN -> "Allow the filter and turn on"; else -> "I've set it, check now" },
+                        { if (method == SafeWebMethod.LOCAL_VPN) begin() else waiting = Wait.DNS },
                         enabled = waiting == Wait.NONE, modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                if (method == SafeWebMethod.LOCAL_VPN) Note("The first time, Steadfast downloads the list of adult sites (about 2 MB, from the open StevenBlack project on GitHub) and keeps it on the phone, then refreshes it about once a week.")
                 Note("Once it is on, making it stricter is instant. Making it weaker (or turning it off) waits 7 days and then asks you to confirm.")
             } else {
                 SectionLabel("Status")
@@ -187,8 +203,9 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
                     },
                 )
                 if (down && sw.method == SafeWebMethod.LOCAL_VPN) Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
-                    PillButton("Start the filter", { switchToVpn = false; startLocal() }, small = true)
+                    PillButton(if (waiting == Wait.LIST) "Downloading the list…" else "Start the filter", { switchToVpn = false; begin() }, small = true, enabled = waiting == Wait.NONE)
                 }
+                if (down) listError?.let { Text(it, color = p.accent, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) }
                 if (down && sw.method == SafeWebMethod.PRIVATE_DNS) PrivateDnsSteps(sw.level, dns, secure, ::copy, false)
 
                 SectionLabel("How strict")
@@ -214,7 +231,7 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
                     SettingRow("Switch to Private DNS", "For people who use their own VPN. Weaker. Takes 7 days.", onClick = { asking = SafeWebChange.METHOD_PRIVATE_DNS }.takeIf { SafeWebPolicy.find(sw, SafeWebChange.METHOD_PRIVATE_DNS) == null })
                 } else {
                     SettingRow("Private DNS", SafeWebPolicy.privateDnsHost(sw.level))
-                    SettingRow("Use the filter on this phone", "Stronger. It needs Android's VPN slot.", onClick = { level = sw.level; switchToVpn = true; startLocal() })
+                    SettingRow("Use the filter on this phone", "Stronger. It needs Android's VPN slot.", onClick = { level = sw.level; switchToVpn = true; begin() })
                 }
 
                 SectionLabel("Extra protection")
@@ -257,7 +274,7 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
 
             SectionLabel("Good to know")
             Note("It hides adult sites by name. Sites it doesn't know about, and apps that skip the phone's name lookup, are not covered. It is not a substitute for talking about it.")
-            Note("The list comes from the open StevenBlack project and is kept in the app. Name lookups go to your network's usual DNS server (or to the Private DNS provider you chose).")
+            Note("The filter's list of adult sites is downloaded from the open StevenBlack project on GitHub and refreshed about weekly. Name lookups go to your network's usual DNS server (or to the Private DNS provider you chose).")
         }
 
         SheetHost(asking != null, { asking = null }) {

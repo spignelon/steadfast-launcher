@@ -81,17 +81,17 @@ class DomainFilterTest {
         try { block(); fail("expected an exception") } catch (e: AssertionError) { throw e } catch (_: Exception) { }
     }
 
-    // ---- the real list ----
+    // ---- a real snapshot of the list (src/test/resources/safeweb/porn.bin, from StevenBlack's porn-only hosts file; the app downloads its own) ----
 
-    private val asset: DomainFilter by lazy { File("src/main/assets/safeweb/porn.bin").inputStream().use { DomainFilter.read(it) } }
+    private val asset: DomainFilter by lazy { DomainFilterTest::class.java.getResourceAsStream("/safeweb/porn.bin")!!.use { DomainFilter.read(it) } }
 
-    @Test fun theBundledListIsLargeAndBlocksKnownAdultSites() {
+    @Test fun aRealSnapshotOfTheListIsLargeAndBlocksKnownAdultSites() {
         assertTrue("list size ${asset.size}", asset.size > 40_000)
         for (d in listOf("pornhub.com", "www.pornhub.com", "xvideos.com", "cdn.xvideos.com", "xnxx.com", "xhamster.com", "onlyfans.com", "redtube.com"))
             assertTrue("$d should be blocked", asset.isBlocked(d))
     }
 
-    @Test fun theBundledListLeavesPopularSitesAlone() {
+    @Test fun aRealSnapshotLeavesPopularSitesAlone() {
         val ok = ("google.com youtube.com facebook.com instagram.com twitter.com x.com reddit.com wikipedia.org amazon.com netflix.com " +
             "github.com stackoverflow.com microsoft.com apple.com linkedin.com whatsapp.com telegram.org t.me bing.com yahoo.com " +
             "duckduckgo.com cloudflare.com tumblr.com pinterest.com twitch.tv discord.com spotify.com medium.com quora.com imgur.com " +
