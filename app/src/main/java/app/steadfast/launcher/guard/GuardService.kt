@@ -233,12 +233,7 @@ class GuardService : AccessibilityService() {
         if (debuggable) android.util.Log.d("SteadfastGuard", "$pkg/$cls activity=${isActivity(pkg, cls)} -> $verdict home=${steadfastIsHome()} chosen=${pkg in chosen}")
 
         val closing = verdict == Verdict.BLOCK && (s.guard.closeOthers || lock) && steadfastIsHome()
-        when (verdict) {
-            Verdict.SKIP -> {}
-            Verdict.SYSTEM -> setTimed(null)
-            Verdict.BLOCK -> setTimed(if (closing) null else pkg)
-            else -> setTimed(pkg)
-        }
+        if (verdict != Verdict.SKIP) setTimed(GuardPolicy.timedApp(verdict, pkg, closing, s.guard.timerPkgs, world, packageName))
         if (closing) close(pkg, bedtime)
     }
 

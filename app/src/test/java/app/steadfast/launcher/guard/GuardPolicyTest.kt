@@ -161,4 +161,38 @@ class GuardPolicyTest {
         val r = GuardPolicy.rules(s, bedtimeActive = true, essentials = setOf("dialer"), world = world.copy(settingsPkgs = setOf("com.android.settings")), safeWebDown = true)
         assertFalse("com.android.settings" in r.neverBlock)
     }
+
+    // ---- which app the usage timer follows ----
+
+    private val timerWorld = world.copy(launchable = world.launchable + setOf("com.android.settings", "dialer", "app.steadfast.launcher", "com.android.systemui"))
+    private fun timed(verdict: Verdict, pkg: String, closing: Boolean = false, picked: Set<String>) =
+        GuardPolicy.timedApp(verdict, pkg, closing, picked, timerWorld, "app.steadfast.launcher")
+
+    @Test fun anAppYouPickedIsTimedEvenWhenItIsNeverClosed() {
+        // Files, the phone app and Settings are never closed (SYSTEM), but they can be on the timer list.
+        assertEquals("dialer", timed(Verdict.SYSTEM, "dialer", picked = setOf("dialer")))
+        assertEquals("com.android.settings", timed(Verdict.SYSTEM, "com.android.settings", picked = setOf("com.android.settings", "mine")))
+    }
+
+    @Test fun neverClosedAppsNotOnTheListAreNotTimed() {
+        assertEquals(null, timed(Verdict.SYSTEM, "dialer", picked = setOf("mine")))
+    }
+
+    @Test fun steadfastAndTheSystemUiAreNeverTimedEvenIfListed() {
+        assertEquals(null, timed(Verdict.SYSTEM, "app.steadfast.launcher", picked = setOf("app.steadfast.launcher")))
+        // The system UI is not an app with a launcher icon of its own that the timer list offers, and it is not in the world's launchable set here.
+        assertEquals(null, timed(Verdict.SYSTEM, "unknown.system", picked = setOf("unknown.system")))
+    }
+
+    @Test fun chosenAndContinuedAppsAreTimedAsBefore() {
+        assertEquals("mine", timed(Verdict.CHOSEN, "mine", picked = emptySet()))
+        assertEquals("mine", timed(Verdict.CONTINUE, "mine", picked = emptySet()))
+        assertEquals("mine", timed(Verdict.PASS, "mine", picked = emptySet()))
+    }
+
+    @Test fun anAppBeingClosedIsNotTimedAndASkippedWindowChangesNothing() {
+        assertEquals(null, timed(Verdict.BLOCK, "shop", closing = true, picked = emptySet()))
+        assertEquals("shop", timed(Verdict.BLOCK, "shop", closing = false, picked = emptySet()))
+        assertEquals(null, timed(Verdict.SKIP, "mine", picked = setOf("mine")))
+    }
 }
