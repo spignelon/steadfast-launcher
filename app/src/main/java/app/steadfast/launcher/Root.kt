@@ -146,6 +146,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.PICKER -> HomeAppsPage(vm, s)
                         Route.ARRANGE -> HomeAppsPage(vm, s, startArranging = true)
                         Route.LIMIT -> LimitPage(vm, s)
+                        Route.ADD_WAIT -> app.steadfast.launcher.ui.settings.AddWaitPage(vm, s)
                         Route.APPEARANCE -> AppearancePage(vm, s)
                         Route.CARDS -> CardsPage(vm, s)
                         Route.NOTES_LIST -> NotesListPage(vm)

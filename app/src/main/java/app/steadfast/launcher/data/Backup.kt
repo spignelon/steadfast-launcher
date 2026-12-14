@@ -83,8 +83,10 @@ object BackupCodec {
             .filter { it.slot != Slot.HOME || it.profileId in ids }
             .distinctBy { if (it.slot == Slot.HOME) "${it.profileId}|${it.app.key}" else it.slot.name }
             .take(CoolingOffPolicy.MAX_PENDING)
+            .map { it.copy(waitHours = CoolingOffPolicy.cleanWaitHours(it.waitHours)) }
         return s.copy(
             profiles = profiles, activeProfile = active, cards = cards, pending = pending,
+            addWaitHours = CoolingOffPolicy.cleanWaitHours(s.addWaitHours),
             scheduleApplied = null, // let the schedule decide afresh on this device
             home = s.home.copy(listSizeSp = s.home.listSizeSp.coerceIn(12, 60), listSpacingDp = s.home.listSpacingDp.coerceIn(0, 40)),
             guard = s.guard.copy(
@@ -100,9 +102,9 @@ object BackupCodec {
     /**
      * Builds the settings to save after restoring [backup] over [current].
      *
-     * On a fresh install ([freshInstall]) the backup is taken as is, but anything waiting out its 7 + 3 days starts again,
+     * On a fresh install ([freshInstall]) the backup is taken as is, but anything waiting for its turn starts the wait again,
      * because stamps from another phone mean nothing here. Otherwise a restore can only take access away or keep it:
-     * no limit goes up, "no count" can't be switched on, and any app the backup would newly put on home or behind a
+     * no limit goes up, "no count" can't be switched on, and the wait for new apps can't get shorter, and any app the backup would newly put on home or behind a
      * shortcut or gesture becomes a request that has to wait the full delay. So a restore is never a way around it.
      * Files for pictures and fonts live on this device, so those choices stay as they are here.
      */
@@ -122,14 +124,15 @@ object BackupCodec {
             return clean.copy(
                 onboarded = true, theme = theme,
                 profiles = clean.profiles.map { it.copy(lock = LimitLock(changed = now)) },
-                pending = clean.pending.map { it.copy(requestedAt = now, confirmedAt = null) },
+                pending = clean.pending.map { it.copy(requestedAt = now) },
             )
         }
 
         val localById = current.profiles.associateBy { it.id }
+        val waitHours = maxOf(current.addWaitHours, clean.addWaitHours) // a restore can only make the wait longer
         val requests = mutableListOf<PendingApp>()
         fun ask(slot: Slot, app: AppRef, profileId: String?) {
-            requests += PendingApp(java.util.UUID.randomUUID().toString(), slot, app, profileId, requestedAt = now)
+            requests += PendingApp(java.util.UUID.randomUUID().toString(), slot, app, profileId, requestedAt = now, waitHours = waitHours)
         }
 
         val profiles = clean.profiles.map { b ->
@@ -181,7 +184,7 @@ object BackupCodec {
             if (pending.size >= CoolingOffPolicy.MAX_PENDING) break
             // A shortcut or gesture slot holds one request. One already waiting here is left alone, not replaced (that would restart its wait).
             if (r.slot != Slot.HOME && pending.any { it.slot == r.slot }) continue
-            pending = CoolingOffPolicy.request(pending, r.slot, r.app, r.profileId, now, r.id)
+            pending = CoolingOffPolicy.request(pending, r.slot, r.app, r.profileId, now, r.id, waitHours)
         }
         // The guard can only get stricter through a restore: it can be switched on, never off, and hand-offs can't be switched on.
         val guard = clean.guard.copy(
@@ -192,7 +195,7 @@ object BackupCodec {
         val bedtime = if (current.bedtime.enabled) current.bedtime else clean.bedtime
         return clean.copy(
             onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard, bedtime = bedtime,
-            clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending,
+            clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending, addWaitHours = waitHours,
         )
     }
 

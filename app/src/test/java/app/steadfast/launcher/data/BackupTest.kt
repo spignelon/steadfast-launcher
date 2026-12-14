@@ -101,7 +101,7 @@ class BackupTest {
         assertEquals(now, trading.lock!!.changed)
         val waiting = merged.pending.filter { it.profileId == "trading" }
         assertEquals(6, waiting.size)
-        assertTrue(waiting.all { it.slot == Slot.HOME && it.requestedAt == now && it.confirmedAt == null })
+        assertTrue(waiting.all { it.slot == Slot.HOME && it.requestedAt == now })
     }
 
     @Test fun restoreNeverPutsNewAppsOnHomeButQueuesThem() {
@@ -182,10 +182,24 @@ class BackupTest {
     }
 
     @Test fun freshInstallRestartsEveryWait() {
-        val confirmed = PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, confirmedAt = old)
-        val merged = BackupCodec.merge(Settings(), settings().copy(pending = listOf(confirmed)), now, freshInstall = true)
+        val waiting = PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old)
+        val merged = BackupCodec.merge(Settings(), settings().copy(pending = listOf(waiting)), now, freshInstall = true)
         assertEquals(now, merged.pending.single().requestedAt)
-        assertNull(merged.pending.single().confirmedAt)
+    }
+
+    @Test fun aRestoreCanMakeTheWaitLongerButNeverShorter() {
+        val current = settings().copy(addWaitHours = 72)
+        assertEquals(168, BackupCodec.merge(current, settings().copy(addWaitHours = 168), now, freshInstall = false).addWaitHours)
+        assertEquals(72, BackupCodec.merge(current, settings().copy(addWaitHours = 48), now, freshInstall = false).addWaitHours)
+        // a fresh install takes the backup's choice
+        assertEquals(168, BackupCodec.merge(Settings(), settings().copy(addWaitHours = 168), now, freshInstall = true).addWaitHours)
+    }
+
+    @Test fun aDamagedWaitInABackupIsPulledIntoRange() {
+        assertEquals(48, BackupCodec.sanitize(settings().copy(addWaitHours = 0)).addWaitHours)
+        assertEquals(168, BackupCodec.sanitize(settings().copy(addWaitHours = 100000)).addWaitHours)
+        val bad = settings().copy(pending = listOf(PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, waitHours = 1)))
+        assertEquals(48, BackupCodec.sanitize(bad).pending.single().waitHours)
     }
 
     @Test fun oldBackupsGetTheNewGestureDefaults() {

@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME }
+enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -351,7 +351,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Choosing the system default (null) takes effect at once because it only removes access. Choosing an app queues a
-     * request that waits 7 days, then needs confirming, then 3 more days (see CoolingOffPolicy).
+     * request that arrives by itself after the wait (48 hours or more, see CoolingOffPolicy).
      */
     fun setChosenApp(target: ChooserTarget, ref: AppRef?) {
         if (ref == null) {
@@ -368,8 +368,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val cur = settings.value ?: return
         if (currentApp(cur, target)?.key == ref.key) return
         val stamp = now(); val id = UUID.randomUUID().toString()
-        update { s -> s.copy(pending = CoolingOffPolicy.request(s.pending, target.slot(), ref, null, stamp, id)) }
-        toast("Requested. It can be confirmed in 7 days.")
+        update { s -> s.copy(pending = CoolingOffPolicy.request(s.pending, target.slot(), ref, null, stamp, id, s.addWaitHours)) }
+        toast("Requested. It arrives in ${CoolingOffPolicy.waitLabel(cur.addWaitHours)}.")
     }
 
     /** Sets a built-in gesture action. App actions go through [setChosenApp] and the delay instead. */
@@ -501,7 +501,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun removeHomeApp(ref: AppRef) = updateProfile { p -> p.copy(apps = p.apps.filterNot { it.key == ref.key }) }
 
     /**
-     * Asks for an app to be added to the active profile's home. It waits 7 days, then needs confirming, then 3 more days.
+     * Asks for an app to be added to the active profile's home. It arrives by itself after the wait.
      * In count mode it has to fit under the limit together with the requests already waiting.
      */
     fun requestHomeApp(ref: AppRef): Boolean {
@@ -510,13 +510,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (p.apps.any { it.key == ref.key } || s.pending.any { it.slot == Slot.HOME && it.profileId == p.id && it.app.key == ref.key }) return false
         if (!CoolingOffPolicy.canRequestHome(s, p.id)) { toast("Your home is full. Remove an app first."); return false }
         val stamp = now(); val id = UUID.randomUUID().toString()
-        update { cur -> cur.copy(pending = CoolingOffPolicy.request(cur.pending, Slot.HOME, ref, p.id, stamp, id)) }
-        toast("Requested. You can confirm it in 7 days.")
+        update { cur -> cur.copy(pending = CoolingOffPolicy.request(cur.pending, Slot.HOME, ref, p.id, stamp, id, cur.addWaitHours)) }
+        toast("Requested. It arrives in ${CoolingOffPolicy.waitLabel(s.addWaitHours)}.")
         return true
     }
 
-    fun confirmPending(id: String) { val t = now(); update { it.copy(pending = CoolingOffPolicy.confirm(it.pending, id, t)) } }
-    fun resetPending(id: String) { val t = now(); update { it.copy(pending = CoolingOffPolicy.reset(it.pending, id, t)) } }
+    /** Makes the wait before new apps arrive longer. Never shorter. Requests already waiting keep the wait they were made with. */
+    fun raiseAddWait(hours: Int) = update { s -> if (CoolingOffPolicy.canSetWait(s.addWaitHours, hours)) s.copy(addWaitHours = hours) else s }
     fun cancelPending(id: String) = update { it.copy(pending = CoolingOffPolicy.cancel(it.pending, id)) }
 
     /** Puts requests whose wait is over into effect. Runs with the schedule tick. */
@@ -579,9 +579,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setTimerApp(pkg: String, on: Boolean) = updateGuard { it.copy(timerPkgs = if (on) it.timerPkgs + pkg else it.timerPkgs - pkg) }
 
     /** [limit] null = "no count": the apps you picked are the ones, and more can only come through the delay. */
-    fun finishOnboarding(limit: Int?, apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null, bedtime: Boolean = false) = update { s ->
+    fun finishOnboarding(limit: Int?, apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null, bedtime: Boolean = false, addWaitHours: Int = CoolingOffPolicy.DEFAULT_WAIT_HOURS) = update { s ->
         s.copy(
             onboarded = true,
+            addWaitHours = if (addWaitHours in CoolingOffPolicy.WAIT_CHOICES) addWaitHours else s.addWaitHours,
             bedtime = if (bedtime) s.bedtime.copy(enabled = true) else s.bedtime,
             guard = guard?.let { g -> if (g.timer && g.timerPkgs.isEmpty()) g.copy(timerPkgs = apps.filter { !it.isShortcut }.mapTo(HashSet()) { it.pkg }) else g } ?: s.guard,
             profiles = s.profiles.map {

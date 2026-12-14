@@ -73,7 +73,7 @@ fun GesturesPage(vm: AppViewModel, s: Settings) {
         SectionLabel(title)
         ChoiceChips(types, action.type, { t ->
             if (t == GestureType.APP) {
-                // An app only arrives after the 7 + 3 day delay, so this just opens the chooser.
+                // An app only arrives after the wait, so this just opens the chooser.
                 if (action.type != GestureType.APP) vm.chooseApp(target)
             } else {
                 vm.setGesture(target, GestureAction(t))

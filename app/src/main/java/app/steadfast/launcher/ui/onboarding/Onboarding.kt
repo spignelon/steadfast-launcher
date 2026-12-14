@@ -57,6 +57,7 @@ fun Onboarding(vm: AppViewModel) {
     var limit by remember { mutableIntStateOf(8) }
     /** true = a fixed number of apps; false = pick any number, no count. */
     var counted by remember { mutableStateOf(true) }
+    var addWait by remember { mutableIntStateOf(app.steadfast.launcher.data.CoolingOffPolicy.DEFAULT_WAIT_HOURS) }
     var picked by remember { mutableStateOf(listOf<AppRef>()) }
     var guard by remember { mutableStateOf(app.steadfast.launcher.model.GuardSettings()) }
     var bedtime by remember { mutableStateOf(false) }
@@ -103,8 +104,13 @@ fun Onboarding(vm: AppViewModel) {
                 }
                 2 -> Page(
                     "Your apps",
-                    "Steadfast only shows the apps you choose. Later, adding an app takes 7 days, then 3 more once you confirm, so choose with care.",
+                    "Steadfast only shows the apps you choose. Later, a new app only arrives after a wait, so choose with care. How long should that wait be?",
                 ) {
+                    app.steadfast.launcher.ui.components.ChoiceChips(
+                        app.steadfast.launcher.data.CoolingOffPolicy.WAIT_CHOICES.map { it to app.steadfast.launcher.data.CoolingOffPolicy.waitLabel(it) }, addWait, { addWait = it },
+                    )
+                    Text("You can make it longer later, never shorter. Removing an app is always instant.", color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+                    Spacer(Modifier.height(12.dp))
                     PillButton("Choose a number of apps", onClick = { counted = true; step = 3 })
                     Spacer(Modifier.height(12.dp))
                     PillButton("Just pick my apps, no count", onClick = { counted = false; step = 4 }, filled = false)
@@ -131,7 +137,7 @@ fun Onboarding(vm: AppViewModel) {
                 ) {
                     app.steadfast.launcher.ui.settings.StayOnTrackOptions(guard, guardOn, { f -> guard = f(guard) }, onAllow = { disclosure = true }, bedtime = bedtime, onBedtime = { bedtime = it })
                     Spacer(Modifier.height(16.dp))
-                    PillButton(if (guard.any || bedtime) "Finish" else "Skip", onClick = { vm.finishOnboarding(if (counted) limit else null, picked, guard, bedtime) }, filled = !(guard.any || bedtime) || guardOn)
+                    PillButton(if (guard.any || bedtime) "Finish" else "Skip", onClick = { vm.finishOnboarding(if (counted) limit else null, picked, guard, bedtime, addWait) }, filled = !(guard.any || bedtime) || guardOn)
                 }
                 else -> Column(Modifier.fillMaxSize()) {
                     Text(

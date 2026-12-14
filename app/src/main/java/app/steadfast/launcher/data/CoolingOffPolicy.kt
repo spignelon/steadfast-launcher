@@ -10,32 +10,33 @@ import app.steadfast.launcher.model.Stamp
 
 /**
  * The delay that stops quick changes from defeating the launcher: an app that would gain a way onto the screen
- * (home list, clock/calendar/weather shortcut, gesture) waits 7 days, then the user confirms, then it waits 3 more.
- * Anything that only takes access away is immediate. Pure, so it is unit tested.
+ * (home list, clock/calendar/weather shortcut, gesture) waits one fixed time, 48 hours unless the person chose longer,
+ * and then arrives by itself. Anything that only takes access away is immediate. Pure, so it is unit tested.
  */
 object CoolingOffPolicy {
-    private const val DAY = 24L * 60 * 60 * 1000
-    const val WAIT_MS = 7 * DAY
-    const val SETTLE_MS = 3 * DAY
+    private const val HOUR = 60L * 60 * 1000
+    const val MIN_WAIT_HOURS = 48
+    const val DEFAULT_WAIT_HOURS = MIN_WAIT_HOURS
+    const val MAX_WAIT_HOURS = 7 * 24
+
+    /** What the person can pick at setup, and raise to later: 48 hours, 72 hours or 7 days. */
+    val WAIT_CHOICES = listOf(48, 72, 7 * 24)
     const val MAX_PENDING = 40
 
-    enum class Phase { WAITING, READY, SETTLING, DUE }
+    /** [hours] pulled into the allowed range, so a damaged file or backup can't shorten the wait. */
+    fun cleanWaitHours(hours: Int): Int = hours.coerceIn(MIN_WAIT_HOURS, MAX_WAIT_HOURS)
 
-    fun phase(p: PendingApp, now: Stamp): Phase {
-        val c = p.confirmedAt
-        return when {
-            c != null -> if (LimitLockPolicy.elapsedSince(c, now) >= SETTLE_MS) Phase.DUE else Phase.SETTLING
-            LimitLockPolicy.elapsedSince(p.requestedAt, now) >= WAIT_MS -> Phase.READY
-            else -> Phase.WAITING
-        }
-    }
+    fun waitMs(p: PendingApp): Long = cleanWaitHours(p.waitHours) * HOUR
 
-    /** Time left in the current phase (0 when ready to confirm or due). */
-    fun remainingMs(p: PendingApp, now: Stamp): Long = when (phase(p, now)) {
-        Phase.WAITING -> WAIT_MS - LimitLockPolicy.elapsedSince(p.requestedAt, now)
-        Phase.SETTLING -> SETTLE_MS - LimitLockPolicy.elapsedSince(p.confirmedAt!!, now)
-        else -> 0L
-    }.coerceAtLeast(0L)
+    fun isDue(p: PendingApp, now: Stamp): Boolean = LimitLockPolicy.elapsedSince(p.requestedAt, now) >= waitMs(p)
+
+    /** Time left before the request arrives (0 once it is due). */
+    fun remainingMs(p: PendingApp, now: Stamp): Long = (waitMs(p) - LimitLockPolicy.elapsedSince(p.requestedAt, now)).coerceAtLeast(0L)
+
+    /** The wait can be made longer at any time but never shorter, like the app limit and "no count". */
+    fun canSetWait(current: Int, wanted: Int): Boolean = wanted in WAIT_CHOICES && wanted > cleanWaitHours(current)
+
+    fun waitLabel(hours: Int): String = cleanWaitHours(hours).let { if (it % 24 == 0 && it >= 7 * 24) "${it / 24} days" else "$it hours" }
 
     /** Whether the requested change needs no wait because it only removes access. */
     fun isImmediate(app: AppRef?): Boolean = app == null
@@ -44,26 +45,19 @@ object CoolingOffPolicy {
         list.firstOrNull { it.slot == slot && (slot != Slot.HOME || (it.profileId == profileId && it.app.key == appKey)) }
 
     /**
-     * Adds a request. A shortcut slot holds one request at a time: asking for a different app replaces it and the wait
-     * starts again. Asking for the app already waiting changes nothing, so tapping twice can't be used to "refresh" it.
+     * Adds a request that waits [waitHours]. A shortcut slot holds one request at a time: asking for a different app replaces it
+     * and the wait starts again. Asking for the app already waiting changes nothing, so tapping twice can't be used to "refresh" it.
      */
-    fun request(list: List<PendingApp>, slot: Slot, app: AppRef, profileId: String?, now: Stamp, id: String): List<PendingApp> {
+    fun request(list: List<PendingApp>, slot: Slot, app: AppRef, profileId: String?, now: Stamp, id: String, waitHours: Int = DEFAULT_WAIT_HOURS): List<PendingApp> {
+        val hours = cleanWaitHours(waitHours)
         val existing = find(list, slot, profileId, app.key)
         if (slot == Slot.HOME) {
             if (existing != null || list.size >= MAX_PENDING) return list
-            return list + PendingApp(id, slot, app, profileId, requestedAt = now)
+            return list + PendingApp(id, slot, app, profileId, requestedAt = now, waitHours = hours)
         }
         if (existing != null && existing.app.key == app.key) return list
-        return list.filterNot { it.slot == slot } + PendingApp(id, slot, app, null, requestedAt = now)
+        return list.filterNot { it.slot == slot } + PendingApp(id, slot, app, null, requestedAt = now, waitHours = hours)
     }
-
-    /** Starts the 3 day wait. Only possible once the first 7 days are over. */
-    fun confirm(list: List<PendingApp>, id: String, now: Stamp): List<PendingApp> =
-        list.map { if (it.id == id && phase(it, now) == Phase.READY) it.copy(confirmedAt = now) else it }
-
-    /** Restarts the 7 day wait. Possible before it ends or while ready to confirm, not once confirmed. */
-    fun reset(list: List<PendingApp>, id: String, now: Stamp): List<PendingApp> =
-        list.map { if (it.id == id && it.confirmedAt == null) it.copy(requestedAt = now) else it }
 
     fun cancel(list: List<PendingApp>, id: String): List<PendingApp> = list.filterNot { it.id == id }
 
@@ -76,11 +70,11 @@ object CoolingOffPolicy {
 
     /** Puts every request whose wait is over into effect. Requests that can't be placed yet (profile full) stay, others vanish. */
     fun apply(s: Settings, now: Stamp): Settings {
-        if (s.pending.none { phase(it, now) == Phase.DUE }) return s
+        if (s.pending.none { isDue(it, now) }) return s
         var out = s
         val keep = mutableListOf<PendingApp>()
         for (p in s.pending) {
-            if (phase(p, now) != Phase.DUE) { keep += p; continue }
+            if (!isDue(p, now)) { keep += p; continue }
             when (p.slot) {
                 Slot.HOME -> {
                     val prof = out.profiles.firstOrNull { it.id == p.profileId } ?: continue // profile deleted: drop

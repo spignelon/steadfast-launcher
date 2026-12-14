@@ -50,10 +50,10 @@ class Gen(val seed: Int) {
         val profiles = ids.map(::profile)
         val pending = List(r.nextInt(0, 6)) {
             val slot = Slot.entries.random(r)
-            PendingApp("p${r.nextInt(1000)}", slot, app(), if (slot == Slot.HOME) ids.random(r) else null, requestedAt = stamp(), confirmedAt = if (r.nextBoolean()) null else stamp())
+            PendingApp("p${r.nextInt(1000)}", slot, app(), if (slot == Slot.HOME) ids.random(r) else null, requestedAt = stamp(), waitHours = CoolingOffPolicy.WAIT_CHOICES.random(r))
         }.distinctBy { it.id }
         return Settings(
-            onboarded = true, profiles = profiles, activeProfile = ids.random(r), pending = pending,
+            onboarded = true, profiles = profiles, activeProfile = ids.random(r), pending = pending, addWaitHours = CoolingOffPolicy.WAIT_CHOICES.random(r),
             clockApp = appOrNull(), calendarApp = appOrNull(), weatherApp = appOrNull(),
             gestures = GestureSettings(gesture(), gesture(), gesture(), gesture(), gesture()),
         )

@@ -53,9 +53,9 @@ class ShortcutRefTest {
     }
 
     @Test fun requestingAShortcutUsesTheNormalDelay() {
-        val after7Days = Stamp(now.wall + CoolingOffPolicy.WAIT_MS, now.elapsed + CoolingOffPolicy.WAIT_MS, now.boot)
+        val later = Stamp(now.wall + 2 * 24 * 3_600_000L, now.elapsed + 2 * 24 * 3_600_000L, now.boot)
         val list = CoolingOffPolicy.request(emptyList(), Slot.HOME, memos, "personal", now, "id1")
-        assertEquals(CoolingOffPolicy.Phase.WAITING, CoolingOffPolicy.phase(list.single(), now))
-        assertEquals(CoolingOffPolicy.Phase.READY, CoolingOffPolicy.phase(list.single(), after7Days))
+        assertEquals(false, CoolingOffPolicy.isDue(list.single(), now))
+        assertEquals(true, CoolingOffPolicy.isDue(list.single(), later))
     }
 }

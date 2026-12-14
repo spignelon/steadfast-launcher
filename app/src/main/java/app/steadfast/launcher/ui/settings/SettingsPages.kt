@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.Route
+import app.steadfast.launcher.data.CoolingOffPolicy
 import app.steadfast.launcher.data.LimitLockPolicy
 import app.steadfast.launcher.ui.cards.title
 import app.steadfast.launcher.model.Background
@@ -107,6 +108,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SectionLabel("Home")
         SettingRow("Home apps", s.profile.countLabel(), onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Arrange home apps", "Drag to change the order", onClick = { vm.push(Route.ARRANGE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Wait for new apps", "${CoolingOffPolicy.waitLabel(s.addWaitHours)} · can only be made longer", onClick = { vm.push(Route.ADD_WAIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("App limit", if (s.profile.unlimited) "No limit set" else "Raise only after 7 days", onClick = { vm.push(Route.LIMIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Gestures", "Swipes, double tap, lock screen", onClick = { vm.push(Route.GESTURES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
@@ -158,7 +160,7 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false)
             val waiting = s.pending.filter { it.slot == Slot.HOME && it.profileId == s.profile.id }
             val onHomeKeys = s.profile.apps.mapTo(HashSet()) { it.key }
             Text(
-                "A new app takes 7 days, then you confirm, then 3 more days. Removing one is instant.",
+                "A new app arrives by itself after ${CoolingOffPolicy.waitLabel(s.addWaitHours)}. Removing one is instant.",
                 color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
             AppPicker(
@@ -193,7 +195,7 @@ fun LimitPage(vm: AppViewModel, s: Settings) {
                 Text("Using ${profile.apps.size} apps", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
             }
             Text(
-                "You chose your own apps without a count. New apps still wait 7 days, then 3 more. You can set a limit if you want one; it can't be switched back to none.",
+                "You chose your own apps without a count. New apps still wait ${CoolingOffPolicy.waitLabel(s.addWaitHours)}. You can set a limit if you want one; it can't be switched back to none.",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             )
             Box(Modifier.padding(horizontal = 24.dp)) { PillButton("Set a limit of ${maxOf(profile.apps.size, 1)}", onClick = { vm.setLimit(maxOf(profile.apps.size, 1)) }) }
@@ -450,6 +452,30 @@ fun CardsPage(vm: AppViewModel, s: Settings) {
                     CircleIconButton(SIcons.ChevronDown, onClick = { vm.moveCard(index, 1) }, size = 40.dp, description = "Move card down")
                 }
             }
+        }
+    }
+}
+
+/** How long a new app waits before it arrives. It can be made longer here, never shorter. */
+@Composable
+fun AddWaitPage(vm: AppViewModel, s: Settings) {
+    val p = LocalPalette.current
+    val cur = CoolingOffPolicy.cleanWaitHours(s.addWaitHours)
+    PageScaffold("Wait for new apps", onBack = { vm.pop() }) {
+        Text(
+            "When you add an app, or pick one for the clock, calendar, weather or a gesture, it arrives by itself after this wait. " +
+                "Removing an app is instant. A request already waiting keeps the wait it was made with.",
+            color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        SectionLabel("Now")
+        Text(CoolingOffPolicy.waitLabel(cur), color = p.text, fontSize = 34.sp, fontWeight = FontWeight.ExtraLight, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        val longer = CoolingOffPolicy.WAIT_CHOICES.filter { it > cur }
+        if (longer.isNotEmpty()) {
+            SectionLabel("Make it longer")
+            ChoiceChips(longer.map { it to CoolingOffPolicy.waitLabel(it) }, -1, { vm.raiseAddWait(it) })
+            Text("This takes effect at once and can't be shortened again.", color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        } else {
+            Text("This is the longest wait.", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
     }
 }

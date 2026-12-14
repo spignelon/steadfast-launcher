@@ -10,7 +10,7 @@ data class AppRef(val pkg: String, val cls: String, val user: Long, val label: S
     /**
      * A pinned shortcut (a web app added from a browser, "Add to Home screen") is not an installed app. It is stored as an
      * AppRef whose [cls] is "shortcut:<id>" and [pkg] is the app that owns it, so every feature that keys by [key]
-     * (home list, the 7 + 3 day wait, pause, rename, backup) treats it like any other entry.
+     * (home list, the wait for new apps, pause, rename, backup) treats it like any other entry.
      */
     val isShortcut: Boolean get() = cls.startsWith(SHORTCUT_PREFIX)
     val shortcutId: String get() = cls.removePrefix(SHORTCUT_PREFIX)
@@ -47,7 +47,7 @@ data class Profile(
     val name: String,
     val apps: List<AppRef> = emptyList(),
     val limit: Int = 8,
-    /** "No count" mode chosen at setup: [limit] is ignored and only the 10-day delay gates new apps. */
+    /** "No count" mode chosen at setup: [limit] is ignored and only the wait gates new apps. */
     val unlimited: Boolean = false,
     val distractingKeys: Set<String> = emptySet(),
     val lock: LimitLock? = null,
@@ -137,12 +137,12 @@ data class GestureSettings(
     val doubleTap: GestureAction = GestureAction(),
 )
 
-/** Where an app can be assigned that gives it a way onto the screen. Each one is behind the 7 + 3 day delay. */
+/** Where an app can be assigned that gives it a way onto the screen. Each one is behind the wait before an app arrives. */
 @Serializable enum class Slot { HOME, CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
 /**
- * A request to give [app] access via [slot]. It waits 7 days from [requestedAt]; the user then confirms,
- * which sets [confirmedAt], and it takes effect 3 days later. It can be cancelled at any time.
+ * A request to give [app] access via [slot]. It arrives by itself [waitHours] after [requestedAt] (the wait that was set when
+ * it was asked for). It can be cancelled at any time.
  */
 @Serializable
 data class PendingApp(
@@ -152,7 +152,7 @@ data class PendingApp(
     /** The profile it is for when [slot] is HOME. */
     val profileId: String? = null,
     val requestedAt: Stamp,
-    val confirmedAt: Stamp? = null,
+    val waitHours: Int = 48,
 )
 
 /**
@@ -212,8 +212,10 @@ data class Settings(
     val calendarApp: AppRef? = null,
     /** The app opened by tapping the weather line; null = the first installed app that looks like a weather app. */
     val weatherApp: AppRef? = null,
-    /** Apps waiting out the 7 + 3 day delay before they get a slot. */
+    /** Apps waiting out the wait before they get a slot. */
     val pending: List<PendingApp> = emptyList(),
+    /** How long a new app waits before it arrives: 48 hours, 72 hours or 7 days. It can be raised, never lowered. */
+    val addWaitHours: Int = 48,
     val layout: LayoutMode = LayoutMode.SCROLL,
     val guard: GuardSettings = GuardSettings(),
     val bedtime: BedtimeSettings = BedtimeSettings(),

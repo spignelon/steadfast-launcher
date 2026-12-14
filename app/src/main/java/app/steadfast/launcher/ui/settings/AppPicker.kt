@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
 /**
  * Searchable checklist of every installed app. [limit] caps how many can be selected (null = no cap).
  *
- * With [vm] set (the settings page), tapping an unselected app asks for it to be added after the 7 + 3 day delay
+ * With [vm] set (the settings page), tapping an unselected app asks for it to be added after the wait
  * and rows show the state of waiting requests. Without it (first-time setup) selection is immediate.
  */
 @Composable

@@ -32,10 +32,10 @@ On setup you either pick a **number** of apps (3 to 30) or **just pick the apps 
 | You want to… | What happens |
 | --- | --- |
 | **Remove** an app, or go back to a system default | Instant |
-| **Add** an app to home | Waits **7 days**, you **confirm**, then it waits **3 more** |
-| **Change** the clock, calendar, weather or a gesture app | Same 7 + 3 days, so Instagram can't become your "calendar" |
+| **Add** an app to home | Waits **48 hours** (you can choose 72 hours or 7 days at setup, and make it longer later, never shorter), then arrives by itself |
+| **Change** the clock, calendar, weather or a gesture app | Same wait (48 hours or more), so Instagram can't become your "calendar" |
 | **Raise** the app limit | Locked for 7 days (an emergency unlock makes you wait 10 minutes) |
-| Change your mind while waiting | **Cancel** any time, or **start over** during the first 7 days |
+| Change your mind while waiting | **Cancel** any time |
 
 Search only finds apps already on your home screen, and a backup restore can't be used to sneak apps in: anything it would add becomes a normal waiting request.
 
