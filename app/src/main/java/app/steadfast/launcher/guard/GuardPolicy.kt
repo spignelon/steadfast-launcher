@@ -111,6 +111,18 @@ object GuardPolicy {
         return Verdict.BLOCK
     }
 
+    /**
+     * Which app the usage timer should count and show a pill for after [verdict] on [pkg], or null for none.
+     * Apps that are never closed (Files, the phone app, Settings) are still apps the person may have picked for the timer,
+     * so they are timed when they are on the list. Steadfast itself, the system UI and keyboards never are.
+     */
+    fun timedApp(verdict: Verdict, pkg: String, closing: Boolean, timerPkgs: Set<String>, world: GuardWorld, self: String): String? = when (verdict) {
+        Verdict.SKIP -> null
+        Verdict.SYSTEM -> pkg.takeIf { it != self && it in timerPkgs && it in world.launchable }
+        Verdict.BLOCK -> if (closing) null else pkg
+        else -> pkg
+    }
+
     /** What to remember once [verdict] has been reached for [pkg]. */
     fun after(memory: GuardMemory, pkg: String, verdict: Verdict): GuardMemory = when (verdict) {
         Verdict.SKIP -> memory

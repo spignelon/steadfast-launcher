@@ -351,7 +351,7 @@ fun AboutPage(vm: AppViewModel) {
             Text("PRIVACY", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Your apps, tasks and notes stay on this device. The only network use is the optional weather line, which sends the place you chose (or your approximate location) to Open-Meteo. If you turn on the Safe web filter, it downloads its list of adult sites from GitHub about once a week; it looks only at site names, on this phone, and the lookups it lets through go to your network's usual DNS server (or the Private DNS provider you chose).",
+                "Your apps, tasks and notes stay on this device. The only network use is the optional weather line, which sends the place you chose (or your approximate location) to Open-Meteo. If you turn on the Safe web filter, it downloads its list of adult sites from GitHub about once a week; it looks only at site names, on this phone, and the lookups it lets through go to your network's usual DNS server, or to the DNS provider you chose in Safe web (Cloudflare, Quad9, AdGuard or your own, over encrypted DNS).",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
             )
             Spacer(Modifier.height(22.dp))

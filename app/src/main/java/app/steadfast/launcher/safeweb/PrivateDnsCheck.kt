@@ -21,6 +21,10 @@ object PrivateDnsCheck {
 
     private fun normalize(h: String?): String = h?.trim()?.trimEnd('.')?.lowercase().orEmpty()
 
+    /** True when Private DNS is set to a provider hostname (Android calls it "strict"): it makes Android insist on encrypted DNS to the DNS server of the VPN, which the filter does not answer. */
+    fun isHostnameMode(context: Context): Boolean =
+        supported && runCatching { Settings.Global.getString(context.contentResolver, "private_dns_mode") }.getOrNull()?.lowercase() == "hostname"
+
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
     fun status(context: Context, expectedHost: String): PrivateDnsStatus {

@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * The theme.json inside an importable theme .zip. Every key is optional except `id` and `name`, and unknown
- * keys or values are ignored, so a theme written for a newer version still loads. docs/THEMES.md documents each key.
+ * keys or values are ignored, so a theme written for a newer version still loads. the Theme guide on the wiki documents each key.
  */
 @Serializable
 data class ThemeSpec(
@@ -27,7 +27,7 @@ data class ThemeSpec(
     val clock: ThemeClock = ThemeClock(),
     val effects: ThemeEffects = ThemeEffects(),
     val pause: ThemePause = ThemePause(),
-    /** Icon name -> PNG path. Names: see docs/THEMES.md. */
+    /** Icon name -> PNG path. Names: see the Theme guide on the wiki. */
     val icons: Map<String, String> = emptyMap(),
     /** Paint the icon pictures in the text colour (true) or draw them as they are (false). */
     val iconTint: Boolean = true,

@@ -9,6 +9,7 @@ object SafeWebState {
     private val _revoked = MutableStateFlow(false)
     private val _alwaysOn = MutableStateFlow(false)
     private val _lockdown = MutableStateFlow(false)
+    private val _dnsFallback = MutableStateFlow(false)
 
     /** The tunnel is up and answering questions. */
     val running: StateFlow<Boolean> = _running
@@ -19,7 +20,11 @@ object SafeWebState {
     /** "Block connections without VPN" for Steadfast, as last seen by the running service (Android 10+). */
     val lockdown: StateFlow<Boolean> = _lockdown
 
+    /** The provider chosen for name lookups could not be reached, so the network's own DNS is answering (the blocking is unaffected). */
+    val dnsFallback: StateFlow<Boolean> = _dnsFallback
+
+    internal fun dnsFallback(on: Boolean) { _dnsFallback.value = on }
     internal fun up() { _running.value = true; _revoked.value = false }
-    internal fun down(revoked: Boolean = false) { _running.value = false; if (revoked) _revoked.value = true }
+    internal fun down(revoked: Boolean = false) { _running.value = false; _dnsFallback.value = false; if (revoked) _revoked.value = true }
     internal fun always(alwaysOn: Boolean, lockdown: Boolean) { _alwaysOn.value = alwaysOn; _lockdown.value = lockdown }
 }

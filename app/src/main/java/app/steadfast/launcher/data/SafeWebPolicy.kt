@@ -88,7 +88,8 @@ object SafeWebPolicy {
     }
 
     /** For a restored backup or a damaged file: no weak pending requests when it is off, none duplicated. */
-    fun clean(s: SafeWebSettings): SafeWebSettings = prune(if (s.enabled) s else s.copy(strict = false, pending = emptyList()))
+    fun clean(s: SafeWebSettings): SafeWebSettings =
+        app.steadfast.launcher.safeweb.dns.DotProviders.clean(prune(if (s.enabled) s else s.copy(strict = false, pending = emptyList())))
 
     /** How strongly Safe web is held. */
     enum class Strength { OFF, STANDARD, SELF_HEALING, ENFORCED }

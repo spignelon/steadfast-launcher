@@ -71,16 +71,20 @@ class UpstreamClient(
         }
     }
 
-    /** The parsed reply when it answers [query] (same id and question), otherwise null. */
-    private fun matching(query: ByteArray, reply: ByteArray): org.xbill.DNS.Message? {
-        val q = DnsFilter.parse(query) ?: return null
-        val r = DnsFilter.parse(reply) ?: return null
-        if (!r.header.getFlag(org.xbill.DNS.Flags.QR.toInt()) || r.header.id != q.header.id) return null
-        val rq = r.question ?: return null
-        val qq = q.question ?: return null
-        if (rq.type != qq.type || rq.dClass != qq.dClass || !rq.name.toString().equals(qq.name.toString(), ignoreCase = true)) return null
-        return r
-    }
+    private fun matching(query: ByteArray, reply: ByteArray): org.xbill.DNS.Message? = Companion.matching(query, reply)
 
-    private companion object { const val MAX_UDP = 4096 }
+    companion object {
+        private const val MAX_UDP = 4096
+
+        /** The parsed reply when it answers [query] (same id and question), otherwise null. */
+        internal fun matching(query: ByteArray, reply: ByteArray): org.xbill.DNS.Message? {
+            val q = DnsFilter.parse(query) ?: return null
+            val r = DnsFilter.parse(reply) ?: return null
+            if (!r.header.getFlag(org.xbill.DNS.Flags.QR.toInt()) || r.header.id != q.header.id) return null
+            val rq = r.question ?: return null
+            val qq = q.question ?: return null
+            if (rq.type != qq.type || rq.dClass != qq.dClass || !rq.name.toString().equals(qq.name.toString(), ignoreCase = true)) return null
+            return r
+        }
+    }
 }

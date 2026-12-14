@@ -116,7 +116,15 @@ class SafeWebVpnService : VpnService() {
             newTcp = { Socket().also { protect(it); tracker.bind(it) } },
         )
         val io = Dispatchers.IO.limitedParallelismCompat(16)
-        val responder = DnsResponder({ filter }, { q -> withContext(io) { client.exchange(q) } })
+        // The lookups the filter lets through go to the provider chosen in Safe web over encrypted DNS, or to the network's DNS.
+        // If the provider can't be reached they use the network's DNS, and the provider isn't tried again for a few seconds.
+        val upstream = ChosenUpstream(
+            network = { q -> client.exchange(q) },
+            newSocket = { Socket().also { protect(it); tracker.bind(it) } },
+            debug = debug,
+        )
+        upstream.use(s0)
+        val responder = DnsResponder({ filter }, { q -> withContext(io) { upstream.exchange(q) } })
 
         var failures = 0
         val setupDeadline = System.currentTimeMillis() + SETUP_MS
@@ -125,6 +133,7 @@ class SafeWebVpnService : VpnService() {
             app.settings.data.collect { s ->
                 val sw = s.safeWeb
                 val settingUp = setup && System.currentTimeMillis() <= setupDeadline
+                upstream.use(sw)
                 if (sw.enabled && sw.method == SafeWebMethod.LOCAL_VPN) setFilter(sw.level)
                 else if (!settingUp) { stopTunnel(); stopForegroundCompat(); stopSelf() }
             }
@@ -163,7 +172,7 @@ class SafeWebVpnService : VpnService() {
                 delay((1_000L shl minOf(failures, 5)).coerceAtMost(30_000L))
             }
         } finally {
-            watch.cancel(); follow.cancel(); setupGuard?.cancel()
+            watch.cancel(); follow.cancel(); setupGuard?.cancel(); upstream.close()
             tracker.stop(); network = null
         }
     }
