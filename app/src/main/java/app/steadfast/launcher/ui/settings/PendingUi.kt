@@ -26,25 +26,34 @@ fun rememberStampNow(vm: AppViewModel, periodMs: Long = 1000): State<Stamp> =
 
 /** One-line status of a waiting request. */
 fun pendingStatus(p: PendingApp, now: Stamp): String =
-    if (CoolingOffPolicy.isDue(p, now)) "Arriving now" else "Arrives in ${formatDuration(CoolingOffPolicy.remainingMs(p, now))}"
+    if (CoolingOffPolicy.isReady(p, now)) "Ready. Add it or decline it." else "Ready in ${formatDuration(CoolingOffPolicy.remainingMs(p, now))}"
 
-/** The status of a waiting request with the one thing that can be done to it: cancel. */
+/** The status of a request with what can be done to it: Add and Decline once the wait is over, Cancel before. */
 @Composable
 fun PendingControls(vm: AppViewModel, p: PendingApp, now: Stamp, modifier: Modifier = Modifier, showStatus: Boolean = true) {
     val c = LocalPalette.current
+    val ready = CoolingOffPolicy.isReady(p, now)
     Column(modifier.fillMaxWidth()) {
         if (showStatus) Text(pendingStatus(p, now), color = c.textDim, fontSize = 14.sp, lineHeight = 20.sp)
-        PendingButtons(Modifier.padding(top = if (showStatus) 8.dp else 0.dp), onCancel = { vm.cancelPending(p.id) })
+        PendingButtons(
+            ready, Modifier.padding(top = if (showStatus) 8.dp else 0.dp),
+            onAdd = { vm.acceptPending(p.id) }, onDecline = { vm.cancelPending(p.id) }, onCancel = { vm.cancelPending(p.id) },
+        )
     }
 }
 
-/** The button of a waiting request. Kept in a row that can wrap, so a theme's wide capitals or a large text size never cut it off. */
+/** The buttons for a request: Add and Decline when [ready], otherwise Cancel. They wrap onto a second line when a theme's wide capitals leave no room. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PendingButtons(modifier: Modifier = Modifier, onCancel: () -> Unit) {
+fun PendingButtons(ready: Boolean, modifier: Modifier = Modifier, onAdd: () -> Unit, onDecline: () -> Unit, onCancel: () -> Unit) {
     androidx.compose.foundation.layout.FlowRow(
         modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PillButton("Cancel", onCancel, filled = false, small = true)
+        if (ready) {
+            PillButton("Add", onAdd, small = true)
+            PillButton("Decline", onDecline, filled = false, small = true)
+        } else {
+            PillButton("Cancel", onCancel, filled = false, small = true)
+        }
     }
 }

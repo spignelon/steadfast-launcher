@@ -17,32 +17,42 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-/** The waiting-request button used to be cut off ("CAN") in a theme with wide capitals or at a large text size. */
+/** The request buttons used to be cut off ("CAN") in a theme with wide capitals or at a large text size. */
 class PendingButtonsTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun show(widthDp: Int, fontScale: Float = 1f, cancel: () -> Unit = {}) =
+    private fun show(ready: Boolean, widthDp: Int, fontScale: Float = 1f, add: () -> Unit = {}, decline: () -> Unit = {}, cancel: () -> Unit = {}) =
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                SteadfastTheme(ThemeSettings()) { PendingButtons(Modifier.width(widthDp.dp), cancel) }
+                SteadfastTheme(ThemeSettings()) { PendingButtons(ready, Modifier.width(widthDp.dp), add, decline, cancel) }
             }
         }
 
-    @Test fun cancelShowsEvenWhenNarrowAndLarge() {
-        show(widthDp = 140, fontScale = 2f)
-        rule.onNodeWithText("Cancel").assertIsDisplayed()
+    @Test fun readyShowsAddAndDeclineEvenWhenNarrowAndLarge() {
+        show(ready = true, widthDp = 160, fontScale = 2f)
+        rule.onNodeWithText("Add").assertIsDisplayed()
+        rule.onNodeWithText("Decline").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").assertDoesNotExist()
     }
 
-    @Test fun thereIsNoConfirmOrStartOverAnymore() {
-        show(widthDp = 320)
+    @Test fun waitingOnlyAllowsCancel() {
+        show(ready = false, widthDp = 320)
         rule.onNodeWithText("Cancel").assertIsDisplayed()
-        rule.onNodeWithText("Confirm").assertDoesNotExist()
-        rule.onNodeWithText("Start over").assertDoesNotExist()
+        rule.onNodeWithText("Add").assertDoesNotExist()
+        rule.onNodeWithText("Decline").assertDoesNotExist()
     }
 
-    @Test fun cancelCallsItsAction() {
+    @Test fun addAndDeclineCallTheirOwnActions() {
         val calls = mutableListOf<String>()
-        show(400, cancel = { calls += "cancel" })
+        show(true, 400, add = { calls += "add" }, decline = { calls += "decline" }, cancel = { calls += "cancel" })
+        rule.onNodeWithText("Add").performClick()
+        rule.onNodeWithText("Decline").performClick()
+        assertEquals(listOf("add", "decline"), calls)
+    }
+
+    @Test fun cancelCallsItsOwnAction() {
+        val calls = mutableListOf<String>()
+        show(false, 400, add = { calls += "add" }, decline = { calls += "decline" }, cancel = { calls += "cancel" })
         rule.onNodeWithText("Cancel").performClick()
         assertEquals(listOf("cancel"), calls)
     }

@@ -32,7 +32,7 @@ On setup you either pick a **number** of apps (3 to 30) or **just pick the apps 
 | You want to… | What happens |
 | --- | --- |
 | **Remove** an app, or go back to a system default | Instant |
-| **Add** an app to home | Waits **48 hours** (you can choose 72 hours or 7 days at setup, and make it longer later, never shorter), then arrives by itself |
+| **Add** an app to home | Waits **2 days** at least (you pick the wait at setup and can add a day at a time later, never take one off). When it is over you get a notification, and you **add** the app or **decline** it. Nothing is added by itself |
 | **Change** the clock, calendar, weather or a gesture app | Same wait (48 hours or more), so Instagram can't become your "calendar" |
 | **Raise** the app limit | Locked for 7 days (an emergency unlock makes you wait 10 minutes) |
 | Change your mind while waiting | **Cancel** any time |

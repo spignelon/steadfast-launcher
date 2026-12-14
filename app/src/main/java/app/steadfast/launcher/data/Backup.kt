@@ -124,7 +124,7 @@ object BackupCodec {
             return clean.copy(
                 onboarded = true, theme = theme,
                 profiles = clean.profiles.map { it.copy(lock = LimitLock(changed = now)) },
-                pending = clean.pending.map { it.copy(requestedAt = now) },
+                pending = clean.pending.map { it.copy(requestedAt = now, notified = false) },
             )
         }
 

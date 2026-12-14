@@ -63,6 +63,17 @@ private fun Route?.depth(): Int = when (this) {
 @Composable
 fun SteadfastRoot(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+
+    // The notification that says a wait is over needs the notification permission on Android 13+. Asked once, when the first request exists.
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    var askedNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val anyWaiting = settings?.pending?.isNotEmpty() == true
+    LaunchedEffect(anyWaiting) {
+        if (anyWaiting && !askedNotifications && android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) { askedNotifications = true; askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val s = settings?.let { raw ->
         // A theme that was removed (or never restored with a backup) must not leave "theme" choices behind.

@@ -21,51 +21,99 @@ class CoolingOffPolicyTest {
     private fun home(id: String = "r1", a: AppRef = app(1), profile: String = "personal") =
         PendingApp(id, Slot.HOME, a, profile, requestedAt = start)
 
-    @Test fun waits48HoursByDefaultThenArrivesOnItsOwn() {
+    @Test fun waits2DaysByDefaultThenIsReady() {
         val p = home()
-        assertEquals(false, CoolingOffPolicy.isDue(p, at(1.99)))
-        assertEquals(true, CoolingOffPolicy.isDue(p, at(2.0)))
+        assertEquals(false, CoolingOffPolicy.isReady(p, at(1.99)))
+        assertEquals(true, CoolingOffPolicy.isReady(p, at(2.0)))
         assertEquals(2 * day, CoolingOffPolicy.remainingMs(p, at(0.0)))
         assertEquals(0L, CoolingOffPolicy.remainingMs(p, at(30.0)))
-        val s = Settings(profiles = listOf(Profile("personal", "P")), pending = listOf(p))
-        assertTrue(CoolingOffPolicy.apply(s, at(1.9)).profiles.single().apps.isEmpty())
-        assertEquals(listOf("pkg1"), CoolingOffPolicy.apply(s, at(2.0)).profiles.single().apps.map { it.pkg })
     }
 
-    @Test fun aLongerWaitIsKeptPerRequest() {
-        val l = CoolingOffPolicy.request(emptyList(), Slot.HOME, app(1), "personal", start, "r", waitHours = 72)
-        assertEquals(72, l.single().waitHours)
-        assertEquals(false, CoolingOffPolicy.isDue(l.single(), at(2.9)))
-        assertEquals(true, CoolingOffPolicy.isDue(l.single(), at(3.0)))
-        val week = CoolingOffPolicy.request(emptyList(), Slot.HOME, app(1), "personal", start, "r", waitHours = 168)
-        assertEquals(false, CoolingOffPolicy.isDue(week.single(), at(6.9)))
-        assertEquals(true, CoolingOffPolicy.isDue(week.single(), at(7.0)))
+    @Test fun nothingIsAddedByItselfOnlyWhenTheUserAccepts() {
+        val s = Settings(profiles = listOf(Profile("personal", "P")), pending = listOf(home()))
+        // ready or not, the settings only change through accept()
+        assertTrue(s.profiles.single().apps.isEmpty())
+        val (early, o1) = CoolingOffPolicy.accept(s, "r1", at(1.9))
+        assertEquals(CoolingOffPolicy.Outcome.NOT_READY, o1)
+        assertEquals(s, early)
+        val (done, o2) = CoolingOffPolicy.accept(s, "r1", at(2.0))
+        assertEquals(CoolingOffPolicy.Outcome.ADDED, o2)
+        assertEquals(listOf("pkg1"), done.profiles.single().apps.map { it.pkg })
+        assertTrue(done.pending.isEmpty())
+        // a request that is ready stays ready (and in the list) for as long as the user doesn't answer
+        assertEquals(1, s.pending.size)
+        assertTrue(CoolingOffPolicy.isReady(s.pending.single(), at(300.0)))
     }
 
-    @Test fun aWaitBelow48HoursOrAbove7DaysIsPulledIntoRange() {
-        assertEquals(48, CoolingOffPolicy.request(emptyList(), Slot.CLOCK, app(1), null, start, "r", waitHours = 0).single().waitHours)
-        assertEquals(48, CoolingOffPolicy.request(emptyList(), Slot.CLOCK, app(1), null, start, "r", waitHours = -5).single().waitHours)
-        assertEquals(168, CoolingOffPolicy.request(emptyList(), Slot.CLOCK, app(1), null, start, "r", waitHours = 9999).single().waitHours)
+    @Test fun decliningRemovesTheRequestAndAddsNothing() {
+        val s = Settings(profiles = listOf(Profile("personal", "P")), pending = listOf(home()))
+        val out = s.copy(pending = CoolingOffPolicy.cancel(s.pending, "r1"))
+        assertTrue(out.pending.isEmpty())
+        assertTrue(out.profiles.single().apps.isEmpty())
+    }
+
+    @Test fun acceptingAnUnknownRequestDoesNothing() {
+        val s = Settings(profiles = listOf(Profile("personal", "P")))
+        assertEquals(s to CoolingOffPolicy.Outcome.GONE, CoolingOffPolicy.accept(s, "nope", at(10.0)))
+    }
+
+    @Test fun aFullHomeKeepsTheRequestUntilThereIsRoom() {
+        val full = Profile("personal", "P", apps = listOf(app(8), app(9)), limit = 2)
+        val s = Settings(profiles = listOf(full), pending = listOf(home()))
+        val (out, o) = CoolingOffPolicy.accept(s, "r1", at(3.0))
+        assertEquals(CoolingOffPolicy.Outcome.HOME_FULL, o)
+        assertEquals(s, out)
+        val room = s.copy(profiles = listOf(full.copy(apps = listOf(app(8)))))
+        assertEquals(CoolingOffPolicy.Outcome.ADDED, CoolingOffPolicy.accept(room, "r1", at(3.0)).second)
+    }
+
+    @Test fun aLongerWaitIsKeptPerRequestInWholeDays() {
+        val l = CoolingOffPolicy.request(emptyList(), Slot.HOME, app(1), "personal", start, "r", waitHours = 96)
+        assertEquals(96, l.single().waitHours)
+        assertEquals(false, CoolingOffPolicy.isReady(l.single(), at(3.9)))
+        assertEquals(true, CoolingOffPolicy.isReady(l.single(), at(4.0)))
+        val month = CoolingOffPolicy.request(emptyList(), Slot.HOME, app(1), "personal", start, "r", waitHours = 720)
+        assertEquals(false, CoolingOffPolicy.isReady(month.single(), at(29.9)))
+        assertEquals(true, CoolingOffPolicy.isReady(month.single(), at(30.0)))
+    }
+
+    @Test fun aWaitIsAWholeNumberOfDaysFrom2To30() {
+        fun w(h: Int) = CoolingOffPolicy.request(emptyList(), Slot.CLOCK, app(1), null, start, "r", waitHours = h).single().waitHours
+        assertEquals(48, w(0)); assertEquals(48, w(-5)); assertEquals(48, w(47))
+        assertEquals(48, w(48)); assertEquals(48, w(71)); assertEquals(72, w(72)); assertEquals(72, w(95)); assertEquals(96, w(96))
+        assertEquals(720, w(720)); assertEquals(720, w(9999))
         // a damaged saved request can't be shorter than the minimum either
         assertEquals(2 * day, CoolingOffPolicy.waitMs(home().copy(waitHours = 1)))
     }
 
-    @Test fun theWaitCanOnlyBeMadeLonger() {
+    @Test fun theWaitCanOnlyBeMadeLongerByWholeDays() {
         assertTrue(CoolingOffPolicy.canSetWait(48, 72))
-        assertTrue(CoolingOffPolicy.canSetWait(48, 168))
-        assertTrue(CoolingOffPolicy.canSetWait(72, 168))
+        assertTrue(CoolingOffPolicy.canSetWait(48, 96))
+        assertTrue(CoolingOffPolicy.canSetWait(72, 720))
         assertEquals(false, CoolingOffPolicy.canSetWait(72, 48))
         assertEquals(false, CoolingOffPolicy.canSetWait(72, 72))
         assertEquals(false, CoolingOffPolicy.canSetWait(168, 72))
-        assertEquals(false, CoolingOffPolicy.canSetWait(48, 60)) // only the offered choices
-        assertEquals(false, CoolingOffPolicy.canSetWait(48, 100000))
+        assertEquals(false, CoolingOffPolicy.canSetWait(48, 60)) // not a whole day
+        assertEquals(false, CoolingOffPolicy.canSetWait(48, 24)) // below the minimum
+        assertEquals(false, CoolingOffPolicy.canSetWait(48, 744)) // above the maximum
     }
 
-    @Test fun labelsAreReadable() {
-        assertEquals("48 hours", CoolingOffPolicy.waitLabel(48))
-        assertEquals("72 hours", CoolingOffPolicy.waitLabel(72))
+    @Test fun labelsAreInDays() {
+        assertEquals("2 days", CoolingOffPolicy.waitLabel(48))
+        assertEquals("3 days", CoolingOffPolicy.waitLabel(72))
         assertEquals("7 days", CoolingOffPolicy.waitLabel(168))
-        assertEquals("48 hours", CoolingOffPolicy.waitLabel(3))
+        assertEquals("30 days", CoolingOffPolicy.waitLabel(720))
+        assertEquals("2 days", CoolingOffPolicy.waitLabel(3))
+    }
+
+    @Test fun onlyReadyRequestsNotYetToldAboutNeedANotice() {
+        val ready = home("a", app(1)); val waiting = home("b", app(2)).copy(requestedAt = at(1.5), waitHours = 48)
+        val told = home("c", app(3)).copy(notified = true)
+        val l = listOf(ready, waiting, told)
+        assertEquals(listOf("a"), CoolingOffPolicy.needNotice(l, at(2.0)).map { it.id })
+        val marked = CoolingOffPolicy.markNotified(l, setOf("a"))
+        assertTrue(CoolingOffPolicy.needNotice(marked, at(2.0)).isEmpty())
+        assertEquals(listOf("b"), CoolingOffPolicy.needNotice(marked, at(3.6)).map { it.id })
     }
 
     @Test fun cancelWorksAnyTime() {
@@ -77,7 +125,7 @@ class CoolingOffPolicyTest {
     @Test fun movingTheClockForwardWithinTheSameBootDoesNotSkipTheWait() {
         // Wall clock jumps 30 days but the monotonic clock only moved one day.
         val cheat = Stamp(start.wall + 30 * day, start.elapsed + day, 3)
-        assertEquals(false, CoolingOffPolicy.isDue(home(), cheat))
+        assertEquals(false, CoolingOffPolicy.isReady(home(), cheat))
     }
 
     @Test fun requestingTheSameAppAgainDoesNotRestartItsTimer() {
@@ -106,7 +154,7 @@ class CoolingOffPolicyTest {
     @Test fun commitPutsTheAppOnHomeAndClearsTheRequest() {
         val p = home()
         val s = Settings(profiles = listOf(Profile("personal", "P", limit = 3)), pending = listOf(p))
-        val out = CoolingOffPolicy.apply(s, at(3.0))
+        val out = acceptReady(s, at(3.0))
         assertEquals(listOf("pkg1"), out.profiles.single().apps.map { it.pkg })
         assertTrue(out.pending.isEmpty())
     }
@@ -115,23 +163,23 @@ class CoolingOffPolicyTest {
         val full = Profile("personal", "P", apps = listOf(app(8), app(9)), limit = 2)
         val p = home()
         val s = Settings(profiles = listOf(full), pending = listOf(p))
-        val out = CoolingOffPolicy.apply(s, at(3.0))
+        val out = acceptReady(s, at(3.0))
         assertEquals(2, out.profiles.single().apps.size)
         assertEquals(1, out.pending.size)
         val room = s.copy(profiles = listOf(full.copy(apps = listOf(app(8)))))
-        assertEquals(2, CoolingOffPolicy.apply(room, at(3.0)).profiles.single().apps.size)
+        assertEquals(2, acceptReady(room, at(3.0)).profiles.single().apps.size)
     }
 
     @Test fun unlimitedProfilesIgnoreTheCount() {
         val prof = Profile("personal", "P", apps = (1..30).map(::app).map { it.copy(pkg = "x${it.pkg}") }, limit = 8, unlimited = true)
         val p = home(a = app(99))
-        val out = CoolingOffPolicy.apply(Settings(profiles = listOf(prof), pending = listOf(p)), at(3.0))
+        val out = acceptReady(Settings(profiles = listOf(prof), pending = listOf(p)), at(3.0))
         assertEquals(31, out.profiles.single().apps.size)
     }
 
     @Test fun requestsForDeletedProfilesVanish() {
         val p = home(profile = "gone")
-        val out = CoolingOffPolicy.apply(Settings(pending = listOf(p)), at(3.0))
+        val out = acceptReady(Settings(pending = listOf(p)), at(3.0))
         assertTrue(out.pending.isEmpty())
     }
 
@@ -154,7 +202,7 @@ class CoolingOffPolicyTest {
             PendingApp("4", Slot.SWIPE_UP, app(4), null, start),
             PendingApp("5", Slot.DOUBLE_TAP, app(5), null, start),
         )
-        val out = CoolingOffPolicy.apply(Settings(pending = reqs), at(3.0))
+        val out = acceptReady(Settings(pending = reqs), at(3.0))
         assertEquals("pkg1", out.clockApp?.pkg)
         assertEquals("pkg2", out.calendarApp?.pkg)
         assertEquals("pkg3", out.weatherApp?.pkg)
@@ -162,7 +210,7 @@ class CoolingOffPolicyTest {
         assertEquals("pkg5", out.gestures.doubleTap.app?.pkg)
         assertTrue(out.pending.isEmpty())
         // Not yet: still waiting.
-        assertTrue(CoolingOffPolicy.apply(Settings(pending = reqs), at(1.9)).clockApp == null)
+        assertTrue(acceptReady(Settings(pending = reqs), at(1.9)).clockApp == null)
     }
 
     @Test fun removingAccessIsImmediate() {

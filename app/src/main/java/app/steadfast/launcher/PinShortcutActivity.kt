@@ -71,7 +71,7 @@ class PinShortcutActivity : ComponentActivity() {
             if (ok) app.apps.scheduleRefresh(immediate = true)
             Toast.makeText(
                 this,
-                if (ok) "Added to your app list. Choosing it for home still has to wait before it arrives." else "Couldn't add it. Steadfast has to be your home app.",
+                if (ok) "Added to your app list. Choosing it for home still has to wait before it can be added." else "Couldn't add it. Steadfast has to be your home app.",
                 Toast.LENGTH_LONG,
             ).show()
             finish()
@@ -109,7 +109,7 @@ class PinShortcutActivity : ComponentActivity() {
                             }
                         }
                         Text(
-                            "It will show up in Choose your apps. Putting it on your home screen still has to wait before it arrives (48 hours or more).",
+                            "It will show up in Choose your apps. Putting it on your home screen still has to wait (2 days or more) before you can add it.",
                             color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 16.dp),
                         )
                         Spacer(Modifier.height(20.dp))

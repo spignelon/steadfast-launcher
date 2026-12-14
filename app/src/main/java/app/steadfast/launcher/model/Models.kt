@@ -137,12 +137,12 @@ data class GestureSettings(
     val doubleTap: GestureAction = GestureAction(),
 )
 
-/** Where an app can be assigned that gives it a way onto the screen. Each one is behind the wait before an app arrives. */
+/** Where an app can be assigned that gives it a way onto the screen. Each one is behind the wait before an app can be added. */
 @Serializable enum class Slot { HOME, CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
 /**
- * A request to give [app] access via [slot]. It arrives by itself [waitHours] after [requestedAt] (the wait that was set when
- * it was asked for). It can be cancelled at any time.
+ * A request to give [app] access via [slot]. [waitHours] after [requestedAt] (the wait that was set when it was asked for) it is
+ * ready: the person is told and then adds it or declines it. Nothing is added by itself. It can be cancelled at any time.
  */
 @Serializable
 data class PendingApp(
@@ -153,6 +153,8 @@ data class PendingApp(
     val profileId: String? = null,
     val requestedAt: Stamp,
     val waitHours: Int = 48,
+    /** The person has been told (notification) that the wait is over. */
+    val notified: Boolean = false,
 )
 
 /**
@@ -214,7 +216,7 @@ data class Settings(
     val weatherApp: AppRef? = null,
     /** Apps waiting out the wait before they get a slot. */
     val pending: List<PendingApp> = emptyList(),
-    /** How long a new app waits before it arrives: 48 hours, 72 hours or 7 days. It can be raised, never lowered. */
+    /** How long a new app waits before it can be added: a whole number of days from 2 (48 hours) to 30. It can be raised, never lowered. */
     val addWaitHours: Int = 48,
     val layout: LayoutMode = LayoutMode.SCROLL,
     val guard: GuardSettings = GuardSettings(),

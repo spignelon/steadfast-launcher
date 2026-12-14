@@ -120,7 +120,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SettingRow("Cards & layout", "Tasks, notes, timer", onClick = { vm.push(Route.CARDS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("All notes", onClick = { vm.push(Route.NOTES_LIST) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         if (s.pending.isNotEmpty()) {
-            SectionLabel("Waiting to arrive")
+            SectionLabel("Waiting to be added")
             val now by rememberStampNow(vm, 1000)
             s.pending.forEach { w ->
                 val where = if (w.slot == Slot.HOME) (s.profiles.firstOrNull { it.id == w.profileId }?.name ?: "Home") else w.slot.title()
@@ -160,7 +160,7 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false)
             val waiting = s.pending.filter { it.slot == Slot.HOME && it.profileId == s.profile.id }
             val onHomeKeys = s.profile.apps.mapTo(HashSet()) { it.key }
             Text(
-                "A new app arrives by itself after ${CoolingOffPolicy.waitLabel(s.addWaitHours)}. Removing one is instant.",
+                "A new app can be added after ${CoolingOffPolicy.waitLabel(s.addWaitHours)}. Then you decide: add it or decline it. Removing one is instant.",
                 color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
             AppPicker(
@@ -456,23 +456,30 @@ fun CardsPage(vm: AppViewModel, s: Settings) {
     }
 }
 
-/** How long a new app waits before it arrives. It can be made longer here, never shorter. */
+/** How long a new app waits before it can be added. It can be made longer here, a day or a week at a time, never shorter. */
 @Composable
 fun AddWaitPage(vm: AppViewModel, s: Settings) {
     val p = LocalPalette.current
     val cur = CoolingOffPolicy.cleanWaitHours(s.addWaitHours)
     PageScaffold("Wait for new apps", onBack = { vm.pop() }) {
         Text(
-            "When you add an app, or pick one for the clock, calendar, weather or a gesture, it arrives by itself after this wait. " +
-                "Removing an app is instant. A request already waiting keeps the wait it was made with.",
+            "When you add an app, or pick one for the clock, calendar, weather or a gesture, you wait this long. Then you get a notification " +
+                "and can add it or decline it. Nothing is added by itself. Removing an app is instant. A request already waiting keeps the wait it was made with.",
             color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
         SectionLabel("Now")
         Text(CoolingOffPolicy.waitLabel(cur), color = p.text, fontSize = 34.sp, fontWeight = FontWeight.ExtraLight, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-        val longer = CoolingOffPolicy.WAIT_CHOICES.filter { it > cur }
-        if (longer.isNotEmpty()) {
+        Text("The shortest is 2 days, the longest 30.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp))
+        if (cur < CoolingOffPolicy.MAX_WAIT_HOURS) {
             SectionLabel("Make it longer")
-            ChoiceChips(longer.map { it to CoolingOffPolicy.waitLabel(it) }, -1, { vm.raiseAddWait(it) })
+            val day = CoolingOffPolicy.STEP_HOURS
+            ChoiceChips(
+                listOf(
+                    (cur + day) to "One more day",
+                    minOf(cur + 7 * day, CoolingOffPolicy.MAX_WAIT_HOURS) to "A week more",
+                ).distinctBy { it.first },
+                -1, { vm.raiseAddWait(it) },
+            )
             Text("This takes effect at once and can't be shortened again.", color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         } else {
             Text("This is the longest wait.", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))

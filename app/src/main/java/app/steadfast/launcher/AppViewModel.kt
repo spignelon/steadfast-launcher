@@ -23,8 +23,6 @@ import app.steadfast.launcher.model.Slot
 import app.steadfast.launcher.data.BackupCodec
 import app.steadfast.launcher.data.BackupResult
 import android.content.Intent
-import android.os.SystemClock
-import android.provider.Settings as SysSettings
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,7 +57,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT }
 
@@ -351,7 +351,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Choosing the system default (null) takes effect at once because it only removes access. Choosing an app queues a
-     * request that arrives by itself after the wait (48 hours or more, see CoolingOffPolicy).
+     * request that can be added (or declined) once the wait is over, 2 days or more (see CoolingOffPolicy).
      */
     fun setChosenApp(target: ChooserTarget, ref: AppRef?) {
         if (ref == null) {
@@ -369,7 +369,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (currentApp(cur, target)?.key == ref.key) return
         val stamp = now(); val id = UUID.randomUUID().toString()
         update { s -> s.copy(pending = CoolingOffPolicy.request(s.pending, target.slot(), ref, null, stamp, id, s.addWaitHours)) }
-        toast("Requested. It arrives in ${CoolingOffPolicy.waitLabel(cur.addWaitHours)}.")
+        toast("Requested. You can add it in ${CoolingOffPolicy.waitLabel(cur.addWaitHours)}.")
     }
 
     /** Sets a built-in gesture action. App actions go through [setChosenApp] and the delay instead. */
@@ -490,10 +490,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun refreshApps() = repo.scheduleRefresh(immediate = true)
 
-    fun now(): Stamp {
-        val boot = SysSettings.Global.getInt(getApplication<Application>().contentResolver, SysSettings.Global.BOOT_COUNT, -1)
-        return Stamp(System.currentTimeMillis(), SystemClock.elapsedRealtime(), boot)
-    }
+    fun now(): Stamp = app.steadfast.launcher.data.Clocks.stamp(getApplication())
 
     // ---- home apps & limit ----
 
@@ -501,7 +498,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun removeHomeApp(ref: AppRef) = updateProfile { p -> p.copy(apps = p.apps.filterNot { it.key == ref.key }) }
 
     /**
-     * Asks for an app to be added to the active profile's home. It arrives by itself after the wait.
+     * Asks for an app to be added to the active profile's home. When the wait is over the person adds it or declines it.
      * In count mode it has to fit under the limit together with the requests already waiting.
      */
     fun requestHomeApp(ref: AppRef): Boolean {
@@ -511,16 +508,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (!CoolingOffPolicy.canRequestHome(s, p.id)) { toast("Your home is full. Remove an app first."); return false }
         val stamp = now(); val id = UUID.randomUUID().toString()
         update { cur -> cur.copy(pending = CoolingOffPolicy.request(cur.pending, Slot.HOME, ref, p.id, stamp, id, cur.addWaitHours)) }
-        toast("Requested. It arrives in ${CoolingOffPolicy.waitLabel(s.addWaitHours)}.")
+        toast("Requested. You can add it in ${CoolingOffPolicy.waitLabel(s.addWaitHours)}.")
         return true
     }
 
-    /** Makes the wait before new apps arrive longer. Never shorter. Requests already waiting keep the wait they were made with. */
+    /** Makes the wait before new apps can be added longer (whole days). Never shorter. Requests already waiting keep the wait they were made with. */
     fun raiseAddWait(hours: Int) = update { s -> if (CoolingOffPolicy.canSetWait(s.addWaitHours, hours)) s.copy(addWaitHours = hours) else s }
-    fun cancelPending(id: String) = update { it.copy(pending = CoolingOffPolicy.cancel(it.pending, id)) }
+    fun cancelPending(id: String) { viewModelScope.launch(Dispatchers.IO) { container.requests.decline(id) } }
 
-    /** Puts requests whose wait is over into effect. Runs with the schedule tick. */
-    fun tickPending() { val t = now(); update { CoolingOffPolicy.apply(it, t) } }
+    /** The person accepted a request whose wait is over. */
+    fun acceptPending(id: String) {
+        viewModelScope.launch {
+            when (withContext(Dispatchers.IO) { container.requests.accept(id) }) {
+                CoolingOffPolicy.Outcome.ADDED -> toast("Added")
+                CoolingOffPolicy.Outcome.HOME_FULL -> toast("Your home is full. Remove an app first.")
+                CoolingOffPolicy.Outcome.NOT_READY -> toast("Not ready yet")
+                CoolingOffPolicy.Outcome.GONE -> Unit
+            }
+        }
+    }
+
+    /** Tells the person about requests whose wait is over (nothing is added by itself). Runs with the schedule tick. */
+    fun tickPending() { viewModelScope.launch(Dispatchers.IO) { container.requests.handleDue() } }
 
     init {
         viewModelScope.launch { container.settings.update(SettingsMigration::migrate) }
@@ -582,7 +591,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun finishOnboarding(limit: Int?, apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null, bedtime: Boolean = false, addWaitHours: Int = CoolingOffPolicy.DEFAULT_WAIT_HOURS) = update { s ->
         s.copy(
             onboarded = true,
-            addWaitHours = if (addWaitHours in CoolingOffPolicy.WAIT_CHOICES) addWaitHours else s.addWaitHours,
+            addWaitHours = CoolingOffPolicy.cleanWaitHours(addWaitHours),
             bedtime = if (bedtime) s.bedtime.copy(enabled = true) else s.bedtime,
             guard = guard?.let { g -> if (g.timer && g.timerPkgs.isEmpty()) g.copy(timerPkgs = apps.filter { !it.isShortcut }.mapTo(HashSet()) { it.pkg }) else g } ?: s.guard,
             profiles = s.profiles.map {

@@ -161,7 +161,7 @@ fun WeatherPage(vm: AppViewModel, s: Settings) {
     }
 }
 
-/** Pick the app that opens from a shortcut or gesture. A new app only arrives after the wait. */
+/** Pick the app that opens from a shortcut or gesture. A new app can only be added after the wait. */
 @Composable
 fun AppChooserPage(vm: AppViewModel, s: Settings) {
     val p = LocalPalette.current
@@ -195,7 +195,7 @@ fun AppChooserPage(vm: AppViewModel, s: Settings) {
             }
         } else {
             Text(
-                "A new app arrives after the wait you chose (at least 48 hours). Switching back to the default is instant.",
+                "A new app can be added after the wait you chose (2 days or more). Switching back to the default is instant.",
                 color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             )
         }

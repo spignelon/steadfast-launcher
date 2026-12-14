@@ -1,5 +1,6 @@
 package app.steadfast.launcher.ui.onboarding
 
+import app.steadfast.launcher.data.CoolingOffPolicy
 import app.steadfast.launcher.ui.theme.pageBackground
 import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.activity.compose.BackHandler
@@ -57,7 +58,7 @@ fun Onboarding(vm: AppViewModel) {
     var limit by remember { mutableIntStateOf(8) }
     /** true = a fixed number of apps; false = pick any number, no count. */
     var counted by remember { mutableStateOf(true) }
-    var addWait by remember { mutableIntStateOf(app.steadfast.launcher.data.CoolingOffPolicy.DEFAULT_WAIT_HOURS) }
+    var addWait by remember { mutableIntStateOf(CoolingOffPolicy.DEFAULT_WAIT_HOURS) }
     var picked by remember { mutableStateOf(listOf<AppRef>()) }
     var guard by remember { mutableStateOf(app.steadfast.launcher.model.GuardSettings()) }
     var bedtime by remember { mutableStateOf(false) }
@@ -104,12 +105,14 @@ fun Onboarding(vm: AppViewModel) {
                 }
                 2 -> Page(
                     "Your apps",
-                    "Steadfast only shows the apps you choose. Later, a new app only arrives after a wait, so choose with care. How long should that wait be?",
+                    "Steadfast only shows the apps you choose. Later, a new app can only be added after a wait, and then you confirm it. Choose with care. How long should the wait be?",
                 ) {
-                    app.steadfast.launcher.ui.components.ChoiceChips(
-                        app.steadfast.launcher.data.CoolingOffPolicy.WAIT_CHOICES.map { it to app.steadfast.launcher.data.CoolingOffPolicy.waitLabel(it) }, addWait, { addWait = it },
-                    )
-                    Text("You can make it longer later, never shorter. Removing an app is always instant.", color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        CircleIconButton("M5 12h14", onClick = { if (addWait > CoolingOffPolicy.MIN_WAIT_HOURS) addWait -= CoolingOffPolicy.STEP_HOURS }, size = 48.dp, description = "One day less")
+                        Text(CoolingOffPolicy.waitLabel(addWait), color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Light, modifier = Modifier.width(120.dp), textAlign = TextAlign.Center)
+                        CircleIconButton(SIcons.Plus, onClick = { if (addWait < CoolingOffPolicy.MAX_WAIT_HOURS) addWait += CoolingOffPolicy.STEP_HOURS }, size = 48.dp, description = "One day more")
+                    }
+                    Text("At least 2 days. You can make it longer later, never shorter. Removing an app is always instant.", color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                     Spacer(Modifier.height(12.dp))
                     PillButton("Choose a number of apps", onClick = { counted = true; step = 3 })
                     Spacer(Modifier.height(12.dp))

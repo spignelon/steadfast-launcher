@@ -182,9 +182,10 @@ class BackupTest {
     }
 
     @Test fun freshInstallRestartsEveryWait() {
-        val waiting = PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old)
+        val waiting = PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, notified = true)
         val merged = BackupCodec.merge(Settings(), settings().copy(pending = listOf(waiting)), now, freshInstall = true)
         assertEquals(now, merged.pending.single().requestedAt)
+        assertEquals(false, merged.pending.single().notified) // the person is told again when it is ready on this phone
     }
 
     @Test fun aRestoreCanMakeTheWaitLongerButNeverShorter() {
@@ -197,7 +198,8 @@ class BackupTest {
 
     @Test fun aDamagedWaitInABackupIsPulledIntoRange() {
         assertEquals(48, BackupCodec.sanitize(settings().copy(addWaitHours = 0)).addWaitHours)
-        assertEquals(168, BackupCodec.sanitize(settings().copy(addWaitHours = 100000)).addWaitHours)
+        assertEquals(720, BackupCodec.sanitize(settings().copy(addWaitHours = 100000)).addWaitHours)
+        assertEquals(72, BackupCodec.sanitize(settings().copy(addWaitHours = 90)).addWaitHours)
         val bad = settings().copy(pending = listOf(PendingApp("a", Slot.CLOCK, app(5), null, requestedAt = old, waitHours = 1)))
         assertEquals(48, BackupCodec.sanitize(bad).pending.single().waitHours)
     }

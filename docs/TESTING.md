@@ -25,7 +25,7 @@ Use an emulator, not your own phone.
 `Gen` (in `app/src/test/.../data/Gen.kt`) builds random settings from a seed. Every failure message starts with
 `seed N`, so a failing case is reproduced by running that one seed. The important invariants:
 
-- Nothing reaches the home screen, a shortcut slot or a gesture before its wait (48 hours at least) is over, whatever the
+- Nothing reaches the home screen, a shortcut slot or a gesture before its wait (2 days at least) is over, and never without the person accepting it, whatever the
   timings, and moving the wall clock forward inside one boot changes nothing.
 - A restore over an existing install can only keep or remove access. No limit rises, "no count" is never switched on, a request
   already waiting is never replaced, and everything new starts its full wait at the moment of the restore.
@@ -87,3 +87,14 @@ Every bug fixed should come with a test that fails without the fix. Pick the low
 
 Before a release, in addition to CI: build the signed APK, install it on an emulator, finish onboarding, open an app and a
 shortcut, and press Home from inside a page.
+
+## The wait before a new app can be added
+
+By hand on an emulator (debug build as the home app, `pm grant app.steadfast.launcher.debug android.permission.POST_NOTIFICATIONS`):
+1. At setup, step "Your apps", use `+` and `-` for the wait (2 to 30 days). Finish setup, then Settings > Home apps and tick two apps.
+2. Each shows "Ready in 2d 23h" and nothing is added. The delay follows the wall clock only after a reboot, so request, `adb reboot`, wait,
+   `adb root`, `settings put global auto_time 0`, then `date MMDDhhmmCCYY.ss` to just before and then just after the wait.
+3. After the wait: a notification per app ("... is ready to add") with Add and Decline, and Settings shows "Waiting to be added" with the
+   same two buttons. The apps are NOT on home until Add is tapped. Add puts the app on home, Decline drops the request, and either one
+   removes the notification. In `settings.json` the requests show `notified: true`.
+4. Settings > Wait for new apps: "One more day" and "A week more" raise the wait at once; there is no way to shorten it.
