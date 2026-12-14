@@ -134,6 +134,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SectionLabel("Stay on track")
         SettingRow("App guard", if (s.guard.closeOthers) "On · closes apps you didn't choose" else "Off · closes apps you didn't choose", onClick = { vm.push(Route.GUARD) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Floating timer", if (s.guard.timer) "On · ${s.guard.timerPkgs.size} apps" else "Off · today's time on the apps you pick", onClick = { vm.push(Route.TIMER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Bedtime", if (s.bedtime.enabled) "On · ${app.steadfast.launcher.data.ProfileSchedules.clock(s.bedtime.schedule.startMin)} to ${app.steadfast.launcher.data.ProfileSchedules.clock(s.bedtime.schedule.endMin)}" else "Off · only essentials open at night", onClick = { vm.push(Route.BEDTIME) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SectionLabel("System")
         SettingRow(
             "Default launcher", if (default.isDefault) "Steadfast is your home app" else "Not set. Tap to choose Steadfast",

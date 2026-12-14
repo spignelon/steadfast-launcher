@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ fun Onboarding(vm: AppViewModel) {
     var counted by remember { mutableStateOf(true) }
     var picked by remember { mutableStateOf(listOf<AppRef>()) }
     var guard by remember { mutableStateOf(app.steadfast.launcher.model.GuardSettings()) }
+    var bedtime by remember { mutableStateOf(false) }
     var disclosure by remember { mutableStateOf(false) }
     val guardOn = app.steadfast.launcher.ui.settings.rememberGuardEnabled()
     val default = rememberDefaultLauncher()
@@ -125,11 +127,11 @@ fun Onboarding(vm: AppViewModel) {
                 }
                 5 -> Page(
                     "Stay on track",
-                    "Two optional extras. Both use one Accessibility permission that you can switch off any time. You can change them later in Settings.",
+                    "Optional extras. They use one Accessibility permission that you can switch off any time. You can change them later in Settings.",
                 ) {
-                    app.steadfast.launcher.ui.settings.StayOnTrackOptions(guard, guardOn, { f -> guard = f(guard) }, onAllow = { disclosure = true })
+                    app.steadfast.launcher.ui.settings.StayOnTrackOptions(guard, guardOn, { f -> guard = f(guard) }, onAllow = { disclosure = true }, bedtime = bedtime, onBedtime = { bedtime = it })
                     Spacer(Modifier.height(16.dp))
-                    PillButton(if (guard.any) "Finish" else "Skip", onClick = { vm.finishOnboarding(if (counted) limit else null, picked, guard) }, filled = !guard.any || guardOn)
+                    PillButton(if (guard.any || bedtime) "Finish" else "Skip", onClick = { vm.finishOnboarding(if (counted) limit else null, picked, guard, bedtime) }, filled = !(guard.any || bedtime) || guardOn)
                 }
                 else -> Column(Modifier.fillMaxSize()) {
                     Text(
@@ -158,8 +160,9 @@ fun Onboarding(vm: AppViewModel) {
 @Composable
 private fun Page(title: String, body: String, actions: @Composable () -> Unit) {
     val p = LocalPalette.current
+    // Scrolls when the content is taller than the screen (a small phone, large text, the three switches of the last step).
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 36.dp),
+        Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 36.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

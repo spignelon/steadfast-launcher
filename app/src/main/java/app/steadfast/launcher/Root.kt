@@ -19,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,6 +77,28 @@ fun SteadfastRoot(vm: AppViewModel) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); vm.tickPending(); vm.refreshWeather(); delay(30_000) } }
     }
 
+    // Bedtime: looked at again at every minute change (the system's own minute tick, which is exact), when the time or time zone
+    // changes, when we come back to the front, and at once when its settings change.
+    var minuteTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(java.time.LocalDateTime.now()) }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { minuteTick = java.time.LocalDateTime.now() }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context, r,
+            android.content.IntentFilter(android.content.Intent.ACTION_TIME_TICK).apply {
+                addAction(android.content.Intent.ACTION_TIME_CHANGED); addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+            },
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose { context.unregisterReceiver(r) }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { minuteTick = java.time.LocalDateTime.now() }
+    val bedtime = androidx.compose.runtime.remember(s.bedtime, minuteTick) {
+        s.onboarded && app.steadfast.launcher.data.BedtimePolicy.isActive(s.bedtime, java.time.LocalDateTime.now())
+    }
+    LaunchedEffect(bedtime) { if (bedtime) { vm.popToHome(); vm.cancelPause() } }
+
     SteadfastTheme(s.theme) {
         val p = LocalPalette.current
         val bgStyle = if (p.glass && s.theme.background != Background.IMAGE) Background.WALLPAPER else s.theme.background
@@ -98,9 +121,11 @@ fun SteadfastRoot(vm: AppViewModel) {
                 }
             }
             // Drifting particles belong to the home screen only: nothing runs while a page or the pause is open.
-            if (look.scene && s.onboarded && vm.stack.isEmpty() && vm.pendingPause == null) app.steadfast.launcher.ui.components.ParticleLayer()
+            if (look.scene && s.onboarded && !bedtime && vm.stack.isEmpty() && vm.pendingPause == null) app.steadfast.launcher.ui.components.ParticleLayer()
             if (!s.onboarded) {
                 Onboarding(vm)
+            } else if (bedtime) {
+                app.steadfast.launcher.ui.home.BedtimeScreen(vm, s)
             } else {
                 val top = vm.stack.lastOrNull()
                 // While a page or the pause screen covers home, screen readers must not reach the rows underneath either.
@@ -136,6 +161,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.BACKUP -> BackupPage(vm, s)
                         Route.GUARD -> app.steadfast.launcher.ui.settings.GuardPage(vm, s)
                         Route.TIMER -> app.steadfast.launcher.ui.settings.TimerPage(vm, s)
+                        Route.BEDTIME -> app.steadfast.launcher.ui.settings.BedtimePage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
                     }

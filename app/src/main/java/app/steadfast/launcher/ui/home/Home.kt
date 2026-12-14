@@ -574,7 +574,7 @@ private fun FocusNote(hidden: Int, arrangement: Arrangement.Horizontal, onClick:
 }
 
 @Composable
-private fun AppRow(
+internal fun AppRow(
     ref: AppRef,
     label: String,
     home: HomeSettings,

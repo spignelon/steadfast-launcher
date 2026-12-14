@@ -93,6 +93,7 @@ object BackupCodec {
                 timerY = s.guard.timerY.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.25f,
                 timerPkgs = s.guard.timerPkgs.take(MAX_TIMER_APPS).toSet(),
             ),
+            bedtime = BedtimePolicy.clean(s.bedtime),
         )
     }
 
@@ -187,8 +188,10 @@ object BackupCodec {
             closeOthers = current.guard.closeOthers || clean.guard.closeOthers,
             allowHandoffs = current.guard.allowHandoffs && clean.guard.allowHandoffs,
         )
+        // Bedtime that is already on here is kept exactly as it is (a restore can't shorten or end it); otherwise the backup's applies.
+        val bedtime = if (current.bedtime.enabled) current.bedtime else clean.bedtime
         return clean.copy(
-            onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard,
+            onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard, bedtime = bedtime,
             clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending,
         )
     }

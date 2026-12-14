@@ -54,6 +54,20 @@ every decision under the tag `SteadfastGuard` (`adb logcat -s SteadfastGuard`):
    drag, and starts again at zero when the clock passes the "new day starts at" time (`adb root`, then
    `settings put global auto_time 0` and `date MMDDhhmmYYYY.ss`).
 
+### Bedtime lock
+
+- Rules (`data/BedtimePolicy.kt`, `GuardPolicy.rules`/`mayStay`): `BedtimePolicyTest`, `BedtimeInvariantsTest` (a minute-by-minute
+  comparison of what counts as loosening, "no allowed change ever frees a minute of an active bedtime", only essentials and
+  extras survive a bedtime and Settings is closed), `BedtimeBackupTest`, `BedtimePageNoteTest`. On a device: `BedtimeScreenTest`.
+- By hand on an emulator (debug build as home app, service on, Bedtime on with two extra apps):
+  1. `adb root`, `settings put global auto_time 0`, `date 121423572026.00` (23:57). Turning bedtime on now should ask first.
+     Switching it off or removing a day should be refused with a toast; an earlier start should be accepted.
+  2. With Chrome open, at 00:00 it is closed within a second and the home screen becomes the bedtime list.
+  3. Phone, Messages, Contacts, Clock and the two extras open (from the list and with `monkey`); every other app, and Settings,
+     is closed with a toast naming the time it opens again. A ringing alarm (set one with the screen off) and `am start -a
+     android.intent.action.DIAL` are not closed.
+  4. `date 121506592026.40` (06:59): at 07:00 the normal home screen is back and everything opens.
+
 ## What is not covered
 
 Coverage from the unit tests is high for the logic packages (`data`, `model`, `timer`) and near zero for the Compose screens,

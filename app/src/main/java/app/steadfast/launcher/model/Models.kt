@@ -179,6 +179,20 @@ data class GuardSettings(
     companion object { const val DEFAULT_TIMER_COLOR = 0xE61E1E22L }
 }
 
+/**
+ * The bedtime lock. While [schedule] is open (and [enabled]) only the phone, messages, contacts, the clock and up to
+ * [MAX_EXTRA] [extraApps] of your choice can be opened, and Steadfast's home becomes a single short list of them.
+ * There is no way out during bedtime; see BedtimePolicy for what may be changed and when.
+ */
+@Serializable
+data class BedtimeSettings(
+    val enabled: Boolean = false,
+    val schedule: ProfileSchedule = ProfileSchedule(days = ProfileSchedule.ALL_DAYS, startMin = 0, endMin = 7 * 60),
+    val extraApps: List<AppRef> = emptyList(),
+) {
+    companion object { const val MAX_EXTRA = 2 }
+}
+
 @Serializable
 data class Settings(
     /** 2 = quick panel / camera swipe defaults and the delayed-add model. See SettingsMigration. */
@@ -202,6 +216,7 @@ data class Settings(
     val pending: List<PendingApp> = emptyList(),
     val layout: LayoutMode = LayoutMode.SCROLL,
     val guard: GuardSettings = GuardSettings(),
+    val bedtime: BedtimeSettings = BedtimeSettings(),
     val cards: List<CardPrefs> = listOf(
         CardPrefs(CardType.TODO, expanded = true),
         CardPrefs(CardType.NOTES, expanded = false),

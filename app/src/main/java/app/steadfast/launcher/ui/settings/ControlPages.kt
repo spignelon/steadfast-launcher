@@ -1,7 +1,6 @@
 package app.steadfast.launcher.ui.settings
 
 import app.steadfast.launcher.ui.theme.LocalLook
-import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -56,10 +54,10 @@ import app.steadfast.launcher.ui.theme.SIcon
 import app.steadfast.launcher.ui.theme.SIcons
 
 @Composable
-private fun Chevron() = SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp)
+internal fun Chevron() = SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp)
 
 @Composable
-private fun TextBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+internal fun TextBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
     val p = LocalPalette.current
     BasicTextField(
         value, { onChange(it.replace("\n", "")) }, singleLine = true,
@@ -123,7 +121,6 @@ fun ProfilesPage(vm: AppViewModel, s: Settings) {
 @Composable
 fun ProfileEditPage(vm: AppViewModel, s: Settings) {
     val p = LocalPalette.current
-    val ctx = LocalContext.current
     val prof: Profile? = s.profiles.firstOrNull { it.id == vm.editingProfileId }
     // The profile can disappear (deleted); step back instead of drawing an empty page.
     if (prof == null) { LaunchedEffect(Unit) { vm.pop() }; Box(Modifier.fillMaxSize()); return }
@@ -133,9 +130,6 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
     val active = prof.id == s.activeProfile
     val sched = prof.schedule
 
-    fun pickTime(initial: Int, onPicked: (Int) -> Unit) {
-        TimePickerDialog(ctx, { _, h, m -> onPicked(h * 60 + m) }, initial / 60, initial % 60, true).show() // 24-hour, matching how times are shown
-    }
     fun setSchedule(f: (ProfileSchedule) -> ProfileSchedule) = vm.editProfile(prof.id) { it.copy(schedule = it.schedule?.let(f)) }
 
     Box(Modifier.fillMaxSize()) {
@@ -163,20 +157,7 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
                 checked = sched != null,
             ) { on -> vm.editProfile(prof.id) { it.copy(schedule = if (on) ProfileSchedule() else null) } }
             if (sched != null) {
-                val names = listOf("M", "T", "W", "T", "F", "S", "S")
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    names.forEachIndexed { i, n ->
-                        val on = sched.days shr i and 1 == 1
-                        Box(
-                            Modifier.weight(1f).height(44.dp).clip(LocalLook.current.round)
-                                .background(if (on) p.accent else p.text.copy(alpha = 0.08f))
-                                .pressable(pressedScale = 0.92f) { setSchedule { it.copy(days = it.days xor (1 shl i)) } },
-                            contentAlignment = Alignment.Center,
-                        ) { Text(n, color = if (on) p.onAccent else p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-                    }
-                }
-                SettingRow("From", ProfileSchedules.clock(sched.startMin), onClick = { pickTime(sched.startMin) { m -> setSchedule { it.copy(startMin = m) } } }) { Chevron() }
-                SettingRow("Until", ProfileSchedules.clock(sched.endMin), onClick = { pickTime(sched.endMin) { m -> setSchedule { it.copy(endMin = m) } } }) { Chevron() }
+                ScheduleEditor(sched, onChange = { n -> setSchedule { n } })
                 Text(
                     if (sched.startMin == sched.endMin) "Start and end are the same, so this schedule never switches on."
                     else "When the window ends, Steadfast returns to your first profile without a schedule. You can still switch by hand at any time.",
