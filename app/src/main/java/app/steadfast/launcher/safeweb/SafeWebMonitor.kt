@@ -13,6 +13,7 @@ import app.steadfast.launcher.data.SafeWebPolicy
 import app.steadfast.launcher.model.SafeWebMethod
 import app.steadfast.launcher.model.SafeWebSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,7 @@ class SafeWebMonitor(private val context: Context, private val scope: CoroutineS
     private val gate = DownGate(GRACE_MS)
     private var lastEnsure = 0L
     private var lastHeal = 0L
+    private val healing = java.util.concurrent.atomic.AtomicBoolean(false)
     private var lastStrict = -STRICT_MS
 
     fun start() {
@@ -64,18 +66,31 @@ class SafeWebMonitor(private val context: Context, private val scope: CoroutineS
         _privateDns.value = PrivateDnsCheck.status(context, SafeWebPolicy.privateDnsHost(current.level))
     }
 
-    /** Things done only when the user gave Steadfast more power with adb: putting back what was switched off, and Strict. */
+    /**
+     * Things done only when the user gave Steadfast more power with adb: putting back what was switched off, and Strict. Runs off the
+     * main thread (setting Private DNS as device owner checks the host over the network) and never twice at once.
+     */
     private fun heal(s: SafeWebSettings) {
         if (!s.enabled) return
-        val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
         val now = SystemClock.elapsedRealtime()
         if (now - lastHeal < HEAL_MS) return
+        if (!healing.compareAndSet(false, true)) return
         lastHeal = now
-        if (s.strict && now - lastStrict > STRICT_MS) { lastStrict = now; SafeWebStrict.enforce(context, s, debuggable) }
-        if (SafeWebStrict.canWriteSecureSettings(context)) {
-            if (s.method == SafeWebMethod.PRIVATE_DNS && _privateDns.value.let { it == PrivateDnsStatus.WRONG || it == PrivateDnsStatus.OFF })
-                SafeWebStrict.setPrivateDns(context, SafeWebPolicy.privateDnsHost(s.level))
-            app.steadfast.launcher.guard.GuardAccess.enableWithGrant(context)
+        val strictDue = s.strict && now - lastStrict > STRICT_MS
+        if (strictDue) lastStrict = now
+        val dns = _privateDns.value
+        scope.launch(Dispatchers.IO) {
+            try {
+                if (strictDue) {
+                    val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+                    SafeWebStrict.enforce(context, s, debuggable)
+                }
+                if (SafeWebStrict.canWriteSecureSettings(context)) {
+                    if (s.method == SafeWebMethod.PRIVATE_DNS && (dns == PrivateDnsStatus.WRONG || dns == PrivateDnsStatus.OFF))
+                        SafeWebStrict.setPrivateDns(context, SafeWebPolicy.privateDnsHost(s.level))
+                    app.steadfast.launcher.guard.GuardAccess.enableWithGrant(context)
+                }
+            } finally { healing.set(false) }
         }
     }
 

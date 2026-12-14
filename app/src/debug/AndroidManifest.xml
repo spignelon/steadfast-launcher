@@ -9,6 +9,7 @@
             <intent-filter>
                 <action android:name="app.steadfast.launcher.debug.SAFEWEB_START" />
                 <action android:name="app.steadfast.launcher.debug.SAFEWEB_STOP" />
+                <action android:name="app.steadfast.launcher.debug.SAFEWEB_RELEASE" />
             </intent-filter>
         </receiver>
     </application>

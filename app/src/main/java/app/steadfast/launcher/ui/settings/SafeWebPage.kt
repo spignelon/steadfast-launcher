@@ -219,6 +219,10 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
 
                 SectionLabel("Extra protection")
                 when {
+                    sw.strict && !deviceOwner -> {
+                        SettingRow("Strict isn't active", "Steadfast is no longer the device owner, so Android isn't holding it any more. Run the adb command again to restore it.", onClick = { power = true })
+                        SettingRow("Leave Strict", "Takes 7 days.", onClick = { asking = SafeWebChange.LEAVE_STRICT }.takeIf { SafeWebPolicy.find(sw, SafeWebChange.LEAVE_STRICT) == null })
+                    }
                     sw.strict -> {
                         SettingRow("Strict is on", "Android itself refuses: changing Private DNS or VPN settings, uninstalling Steadfast, safe mode, new users, factory reset, the clock.")
                         SettingRow("Leave Strict", "Takes 7 days.", onClick = { asking = SafeWebChange.LEAVE_STRICT }.takeIf { SafeWebPolicy.find(sw, SafeWebChange.LEAVE_STRICT) == null })

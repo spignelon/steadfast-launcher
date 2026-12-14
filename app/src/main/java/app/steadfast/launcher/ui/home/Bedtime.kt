@@ -65,10 +65,11 @@ fun BedtimeScreen(vm: AppViewModel, settings: Settings) {
 /** The bedtime screen itself, apart from how each row opens its app, so it can be tested on its own. */
 @Composable
 internal fun BedtimeContent(
-    settings: Settings, entries: List<BedtimeEntry>, icon: (AppRef, Int) -> androidx.compose.ui.graphics.ImageBitmap?,
+    settings: Settings, entries: List<BedtimeEntry>,
     headline: String = "Bedtime until ${ProfileSchedules.clock(settings.bedtime.schedule.endMin)}",
     message: String = "Everything else is closed. Rest well.",
     action: @Composable () -> Unit = {},
+    icon: (AppRef, Int) -> androidx.compose.ui.graphics.ImageBitmap?,
 ) {
     val p = LocalPalette.current
     val home = settings.home

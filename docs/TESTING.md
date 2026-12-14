@@ -90,7 +90,7 @@ every decision under the tag `SteadfastGuard` (`adb logcat -s SteadfastGuard`):
      uninstall block. Request "Leave Strict", reboot, jump the clock, Confirm: `dpm list-owners` says "no owners" and the filter keeps running.
      Debug builds keep adb (release builds also add DISALLOW_DEBUGGING_FEATURES).
   6. Debug-only shortcuts: `adb shell am broadcast -n app.steadfast.launcher.debug/app.steadfast.launcher.debug.DebugSafeWebReceiver -a
-     app.steadfast.launcher.debug.SAFEWEB_START --es level FAMILY` (and `..._STOP`).
+     app.steadfast.launcher.debug.SAFEWEB_START --es level FAMILY` (and `..._STOP`, and `..._RELEASE`, which drops Strict on an emulator without the 7 days).
 
 ## What is not covered
 
