@@ -91,6 +91,9 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.profileinstaller)
+    // DNS message parsing and building for the Safe web filter (BSD-3-Clause). Only the message classes are used.
+    implementation(libs.dnsjava)
+    implementation(libs.slf4j.nop)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
