@@ -131,6 +131,9 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SectionLabel("Mindfulness")
         SettingRow("Mindful pause", "A breath before distracting apps", onClick = { vm.push(Route.PAUSE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Focus mode", if (s.focusMode) "On · ${s.profile.distractingKeys.size} hidden" else "Off · hides apps you choose", onClick = { vm.push(Route.FOCUS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SectionLabel("Stay on track")
+        SettingRow("App guard", if (s.guard.closeOthers) "On · closes apps you didn't choose" else "Off · closes apps you didn't choose", onClick = { vm.push(Route.GUARD) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Floating timer", if (s.guard.timer) "On · ${s.guard.timerPkgs.size} apps" else "Off · today's time on the apps you pick", onClick = { vm.push(Route.TIMER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SectionLabel("System")
         SettingRow(
             "Default launcher", if (default.isDefault) "Steadfast is your home app" else "Not set. Tap to choose Steadfast",

@@ -110,6 +110,8 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
 
     fun launch(ref: AppRef): Boolean {
         val user = userOf(ref.user) ?: return false
+        // The accessibility guard must not close what the user just chose to open (a web app runs inside its browser, for one).
+        app.steadfast.launcher.guard.GuardAccess.noteLaunch()
         return try {
             if (ref.isShortcut) launcherApps.startShortcut(ref.pkg, ref.shortcutId, null, null, user)
             else launcherApps.startMainActivity(ComponentName(ref.pkg, ref.cls), user, null, null)

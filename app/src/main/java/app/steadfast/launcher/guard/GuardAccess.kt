@@ -1,0 +1,53 @@
+package app.steadfast.launcher.guard
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings
+
+/** Whether the accessibility service is switched on, how to send the user to its switch, and the hand-off from Steadfast to the guard. */
+object GuardAccess {
+    private fun component(context: Context) = ComponentName(context, GuardService::class.java)
+
+    /** True when the system's list of enabled accessibility services (the string [setting]) contains [pkg]/[cls]. Pure, so it is tested. */
+    fun listed(setting: String?, pkg: String, cls: String): Boolean {
+        if (setting.isNullOrBlank()) return false
+        return setting.split(':').any { entry ->
+            val slash = entry.trim().indexOf('/')
+            if (slash <= 0) return@any false
+            val p = entry.trim().substring(0, slash)
+            var c = entry.trim().substring(slash + 1)
+            if (c.startsWith(".")) c = p + c // the short form "pkg/.Class"
+            p == pkg && c == cls
+        }
+    }
+
+    fun isEnabled(context: Context): Boolean {
+        val c = component(context)
+        val list = runCatching { Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) }.getOrNull()
+        return listed(list, c.packageName, c.className) &&
+            runCatching { Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1 }.getOrDefault(true)
+    }
+
+    /**
+     * The system screen where the service is switched on. The per-app details page needs a privileged permission that no
+     * regular app can hold, so this is the plain accessibility list: the user finds Steadfast there.
+     */
+    fun settingsIntent(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Steadfast's own "App info" page, where Android 13+ keeps "Allow restricted settings" for apps installed from a file. */
+    fun appInfoIntent(context: Context): Intent =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    // ---- hand-off: Steadfast tells the guard "I just started something, let it through" ----
+
+    @Volatile private var passUntil = 0L
+
+    /** Called right before Steadfast itself starts an app or shortcut, so the guard doesn't close what the user just chose to open. */
+    fun noteLaunch() { passUntil = SystemClock.uptimeMillis() + GuardPolicy.PASS_MS }
+
+    internal fun passUntil(): Long = passUntil
+    internal fun usePass() { passUntil = 0L }
+}

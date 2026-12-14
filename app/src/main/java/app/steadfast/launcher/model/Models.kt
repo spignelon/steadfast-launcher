@@ -155,6 +155,30 @@ data class PendingApp(
     val confirmedAt: Stamp? = null,
 )
 
+/**
+ * The optional accessibility features. Both need the one accessibility permission, and both are off until chosen.
+ * [closeOthers]: close any app that isn't one of yours the moment it opens. [allowHandoffs]: let an app of yours open a
+ * screen of another app (a sign-in page, a payment) instead of closing it. [timer]/[timerPkgs]: a small floating clock on
+ * the apps you pick, showing how long you used that app today. The timer sits at ([timerX], [timerY]) as fractions of the
+ * screen, and "today" starts at [dayStartMin] minutes after midnight.
+ */
+@Serializable
+data class GuardSettings(
+    val closeOthers: Boolean = false,
+    val allowHandoffs: Boolean = false,
+    val timer: Boolean = false,
+    val timerPkgs: Set<String> = emptySet(),
+    val timerColor: Long = DEFAULT_TIMER_COLOR,
+    val timerX: Float = 1f,
+    val timerY: Float = 0.25f,
+    val dayStartMin: Int = 0,
+) {
+    /** True when the accessibility service has anything to do. */
+    val any: Boolean get() = closeOthers || timer
+
+    companion object { const val DEFAULT_TIMER_COLOR = 0xE61E1E22L }
+}
+
 @Serializable
 data class Settings(
     /** 2 = quick panel / camera swipe defaults and the delayed-add model. See SettingsMigration. */
@@ -177,6 +201,7 @@ data class Settings(
     /** Apps waiting out the 7 + 3 day delay before they get a slot. */
     val pending: List<PendingApp> = emptyList(),
     val layout: LayoutMode = LayoutMode.SCROLL,
+    val guard: GuardSettings = GuardSettings(),
     val cards: List<CardPrefs> = listOf(
         CardPrefs(CardType.TODO, expanded = true),
         CardPrefs(CardType.NOTES, expanded = false),

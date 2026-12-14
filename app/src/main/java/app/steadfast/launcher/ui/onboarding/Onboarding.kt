@@ -46,7 +46,7 @@ import app.steadfast.launcher.ui.settings.AppPicker
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SIcons
 
-private const val STEPS = 4 // welcome, default launcher, count choice, apps
+private const val STEPS = 6 // welcome, default launcher, count choice, how many, apps, stay on track
 
 @Composable
 fun Onboarding(vm: AppViewModel) {
@@ -57,10 +57,14 @@ fun Onboarding(vm: AppViewModel) {
     /** true = a fixed number of apps; false = pick any number, no count. */
     var counted by remember { mutableStateOf(true) }
     var picked by remember { mutableStateOf(listOf<AppRef>()) }
+    var guard by remember { mutableStateOf(app.steadfast.launcher.model.GuardSettings()) }
+    var disclosure by remember { mutableStateOf(false) }
+    val guardOn = app.steadfast.launcher.ui.settings.rememberGuardEnabled()
     val default = rememberDefaultLauncher()
     val restore = app.steadfast.launcher.ui.settings.rememberRestorePicker(vm)
     BackHandler(enabled = step > 0) { step = if (step == 4 && !counted) 2 else step - 1 }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().pageBackground(p).statusBarsPadding().navigationBarsPadding(),
     ) {
@@ -119,6 +123,14 @@ fun Onboarding(vm: AppViewModel) {
                     Spacer(Modifier.height(24.dp))
                     PillButton("Continue", onClick = { picked = picked.take(limit); step = 4 })
                 }
+                5 -> Page(
+                    "Stay on track",
+                    "Two optional extras. Both use one Accessibility permission that you can switch off any time. You can change them later in Settings.",
+                ) {
+                    app.steadfast.launcher.ui.settings.StayOnTrackOptions(guard, guardOn, { f -> guard = f(guard) }, onAllow = { disclosure = true })
+                    Spacer(Modifier.height(16.dp))
+                    PillButton(if (guard.any) "Finish" else "Skip", onClick = { vm.finishOnboarding(if (counted) limit else null, picked, guard) }, filled = !guard.any || guardOn)
+                }
                 else -> Column(Modifier.fillMaxSize()) {
                     Text(
                         "Choose your apps", color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Light,
@@ -131,13 +143,15 @@ fun Onboarding(vm: AppViewModel) {
                     Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                         PillButton(
                             if (picked.isEmpty()) "Choose at least one app" else "Done",
-                            onClick = { vm.finishOnboarding(if (counted) limit else null, picked) },
+                            onClick = { step = 5 },
                             enabled = picked.isNotEmpty(),
                         )
                     }
                 }
             }
         }
+    }
+    app.steadfast.launcher.ui.settings.AccessDisclosureSheet(disclosure) { disclosure = false }
     }
 }
 

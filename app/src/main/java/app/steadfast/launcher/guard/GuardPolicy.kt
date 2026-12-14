@@ -1,0 +1,105 @@
+package app.steadfast.launcher.guard
+
+import app.steadfast.launcher.model.GestureType
+import app.steadfast.launcher.model.Settings
+
+/** What the guard decided about a window that just opened. */
+enum class Verdict {
+    /** Not judged and not remembered: a dialog, the keyboard, a share sheet, a permission prompt. */
+    SKIP,
+    /** A system app that is never closed (home, system UI, settings, the phone). It does become the front app. */
+    SYSTEM,
+    /** One of your apps. */
+    CHOSEN,
+    /** Steadfast itself had just started it. */
+    PASS,
+    /** Opened from inside one of your apps (only when hand-offs are allowed). */
+    HANDOFF,
+    /** Another screen of the app that is already in front and allowed. */
+    CONTINUE,
+    /** Not yours: close it. */
+    BLOCK,
+}
+
+/** What the guard knows about the phone. Built by the service; plain data so the rules can be tested. */
+data class GuardWorld(
+    /** Packages of every app with a launcher icon (these are the only ones that can be closed). */
+    val launchable: Set<String>,
+    /** "package/activity" of each launcher icon, to tell an app's main screen from a screen opened from inside another app. */
+    val launcherClasses: Set<String>,
+    /** Packages that are never closed: this app, home screens, the system UI, settings, the phone, file pickers... */
+    val neverBlock: Set<String>,
+)
+
+/** What the guard has seen so far. Replaced, never changed, after each window. */
+data class GuardMemory(
+    /** The package that was in front before this window, or null. */
+    val frontPkg: String? = null,
+    /** True when that package is one of the user's own. */
+    val frontChosen: Boolean = false,
+    /** True when it was let through (yours, system, a pass or a hand-off). False for something that was closed. */
+    val frontAllowed: Boolean = true,
+    /** Until this uptime (ms) the next app Steadfast started may come to the front, whichever app it is. */
+    val passUntil: Long = 0L,
+) {
+    fun withPass(now: Long) = copy(passUntil = now + GuardPolicy.PASS_MS)
+}
+
+/**
+ * The rules of the app guard. An app is allowed when you chose it (on the home screen of the profile in use and not hidden
+ * by focus mode, or a clock/calendar/weather/gesture app) or when Steadfast itself has just started it. Everything else
+ * that has a launcher icon is closed, except the few system apps in [GuardWorld.neverBlock].
+ */
+object GuardPolicy {
+    /** How long after Steadfast starts something it may appear in front. */
+    const val PASS_MS = 3_000L
+
+    /** The packages the user chose, from [s]. */
+    fun chosen(s: Settings): Set<String> {
+        val out = HashSet<String>()
+        val p = s.profile
+        for (a in p.apps) {
+            if (a.isShortcut) continue // a web app runs inside its browser: Steadfast's own launch lets it through
+            if (s.focusMode && a.key in p.distractingKeys) continue
+            out += a.pkg
+        }
+        s.clockApp?.takeIf { !it.isShortcut }?.let { out += it.pkg }
+        s.calendarApp?.takeIf { !it.isShortcut }?.let { out += it.pkg }
+        s.weatherApp?.takeIf { !it.isShortcut }?.let { out += it.pkg }
+        val g = s.gestures
+        for (act in listOf(g.swipeUp, g.swipeDown, g.swipeLeft, g.swipeRight, g.doubleTap)) {
+            if (act.type == GestureType.APP) act.app?.takeIf { !it.isShortcut }?.let { out += it.pkg }
+        }
+        return out
+    }
+
+    /**
+     * Judges the window of [pkg] ([cls] is its activity) that has just opened. [isActivity] is false for dialogs, pop-ups and
+     * the keyboard, which are never judged.
+     */
+    fun decide(
+        pkg: String, cls: String?, isActivity: Boolean, now: Long,
+        chosen: Set<String>, allowHandoffs: Boolean, world: GuardWorld, memory: GuardMemory,
+    ): Verdict {
+        if (!isActivity) return Verdict.SKIP
+        if (pkg in world.neverBlock) return Verdict.SYSTEM
+        if (pkg !in world.launchable) return Verdict.SKIP
+        if (pkg in chosen) return Verdict.CHOSEN
+        if (pkg == memory.frontPkg && memory.frontAllowed) return Verdict.CONTINUE
+        if (memory.passUntil > now) return Verdict.PASS
+        if (allowHandoffs && memory.frontChosen && memory.frontPkg != pkg && cls != null && "$pkg/$cls" !in world.launcherClasses) return Verdict.HANDOFF
+        return Verdict.BLOCK
+    }
+
+    /** What to remember once [verdict] has been reached for [pkg]. */
+    fun after(memory: GuardMemory, pkg: String, verdict: Verdict): GuardMemory = when (verdict) {
+        Verdict.SKIP -> memory
+        Verdict.SYSTEM -> memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = true)
+        // One of yours came to the front, so the pass Steadfast gave is spent: it must not let a second, unchosen app in behind it.
+        Verdict.CHOSEN -> memory.copy(frontPkg = pkg, frontChosen = true, frontAllowed = true, passUntil = 0L)
+        Verdict.PASS -> memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = true, passUntil = 0L)
+        Verdict.HANDOFF -> memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = true)
+        Verdict.CONTINUE -> memory.copy(frontPkg = pkg, frontAllowed = true)
+        Verdict.BLOCK -> memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = false)
+    }
+}

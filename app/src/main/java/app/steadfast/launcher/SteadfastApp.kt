@@ -6,6 +6,7 @@ import app.steadfast.launcher.data.NoteStore
 import app.steadfast.launcher.data.SettingsStore
 import app.steadfast.launcher.data.TaskStore
 import app.steadfast.launcher.data.TimerStore
+import app.steadfast.launcher.data.UsageStore
 import app.steadfast.launcher.data.LocationProvider
 import app.steadfast.launcher.data.WeatherRepository
 import app.steadfast.launcher.data.WeatherStore
@@ -30,6 +31,8 @@ class SteadfastApp : Application() {
         private set
     lateinit var weatherStore: WeatherStore
         private set
+    lateinit var usage: UsageStore
+        private set
     val weather = WeatherRepository()
     lateinit var location: LocationProvider
         private set
@@ -43,6 +46,7 @@ class SteadfastApp : Application() {
         notes = NoteStore(this)
         timer = TimerStore(this)
         weatherStore = WeatherStore(this)
+        usage = UsageStore(this)
         location = LocationProvider(this)
         timerScheduler = TimerScheduler(this, timer).also { it.createChannel() }
         apps = AppRepository(this, appScope)

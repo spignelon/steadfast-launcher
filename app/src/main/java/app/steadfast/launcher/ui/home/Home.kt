@@ -401,6 +401,18 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
                 SheetAction(if (isDistracting) "Don't hide in focus mode" else "Hide in focus mode", SIcons.Moon) {
                     vm.setDistracting(target, !isDistracting); actionsFor = null
                 }
+                if (!target.isShortcut) {
+                    val timerOn = target.pkg in settings.guard.timerPkgs
+                    SheetAction(if (timerOn) "Hide the floating timer" else "Show a floating timer", SIcons.Clock) {
+                        vm.setTimerApp(target.pkg, !timerOn)
+                        if (!timerOn) {
+                            vm.updateGuard { it.copy(timer = true) }
+                            // The clock needs the accessibility switch: if it is off, open the page that explains and fixes that.
+                            if (!app.steadfast.launcher.guard.GuardAccess.isEnabled(vm.getApplication())) vm.push(app.steadfast.launcher.Route.TIMER)
+                        }
+                        actionsFor = null
+                    }
+                }
                 SheetAction("Remove from home", SIcons.Close) {
                     vm.removeHomeApp(target); actionsFor = null
                 }
