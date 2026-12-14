@@ -2,7 +2,7 @@
 
 **A minimalist Android launcher built for focus.**
 
-[Website](https://steadfast.ujjawalsaini.com) · [Download](../../releases/latest) · [Privacy](https://steadfast.ujjawalsaini.com/privacy)
+[Website](https://steadfast.ujjawalsaini.com) · [Download](../../releases/latest) · [Wiki](https://github.com/spignelon/steadfast-launcher/wiki) · [Privacy](https://steadfast.ujjawalsaini.com/privacy)
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/spignelon/steadfast-launcher"><img src="docs/badge_obtainium.png" alt="Get it on Obtainium" height="48"></a>
 
@@ -51,7 +51,7 @@ The service only learns which app is showing (that a window opened or changed), 
 
 ## Safe web (optional)
 
-Hides adult websites on the whole phone, and is slow to turn off. Choose **Family-friendly** (adult sites blocked, plus safe search and YouTube Restricted) or **Adult sites only**, and how it runs: a small DNS filter built into Steadfast (not a real VPN, it only sees site names), Private DNS if you need your own VPN, or **Strict** for power users (two adb commands let Android itself refuse the ways around it). Turning it off, or anything that weakens it, waits 7 days and then asks you to confirm. If it stops working, apps other than the essentials stay closed until it is back. Details and limits: [docs/SAFE_WEB.md](docs/SAFE_WEB.md). The filter downloads its list of adult sites from [StevenBlack/hosts](https://github.com/StevenBlack/hosts) on GitHub when you set it up (MIT, with two CC BY 4.0 sources) and refreshes it weekly; the DNS code uses [dnsjava](https://github.com/dnsjava/dnsjava) (BSD-3-Clause), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Hides adult websites on the whole phone, and is slow to turn off. Choose **Family-friendly** (adult sites blocked, plus safe search and YouTube Restricted) or **Adult sites only**, and how it runs: a small DNS filter built into Steadfast (not a real VPN, it only sees site names), Private DNS if you need your own VPN, or **Strict** for power users (two adb commands let Android itself refuse the ways around it). Turning it off, or anything that weakens it, waits 7 days and then asks you to confirm. If it stops working, apps other than the essentials stay closed until it is back. You can send the lookups the filter lets through to Cloudflare, Quad9, AdGuard or your own DNS-over-TLS provider instead of your network's DNS. Details and limits: [the Safe web wiki page](https://github.com/spignelon/steadfast-launcher/wiki/Safe-web). The filter downloads its list of adult sites from [StevenBlack/hosts](https://github.com/StevenBlack/hosts) on GitHub when you set it up (MIT, with two CC BY 4.0 sources) and refreshes it weekly; the DNS code uses [dnsjava](https://github.com/dnsjava/dnsjava) (BSD-3-Clause), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Features
 
@@ -84,7 +84,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 **Looks**
 - 10 themes: Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, plus a custom accent
 - 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
-- **Custom themes**: import a `.zip` to restyle every screen (colours, shapes, frames, fonts, wallpaper, logo, clock, pause screen, particles). [Make your own](docs/THEMES.md) with a plain `theme.json` and a folder of pictures; an [example theme](docs/theme-example/aurora) is included
+- **Custom themes**: import a `.zip` to restyle every screen (colours, shapes, frames, fonts, wallpaper, logo, clock, pause screen, particles). [Make your own](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) with a plain `theme.json` and a folder of pictures; an [example theme](docs/theme-example/aurora) is included
 - 6 clock styles: thin, bold stack, mono, analog, words and HUD (more from a theme)
 - Backgrounds: solid, gradient, slowly drifting gradient, system wallpaper, or your own picture with blur and dim
 - Works with ADW/Nova-style icon packs
@@ -97,7 +97,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 
 Settings > Appearance > **Import .zip** loads a theme from a file. A theme is a folder with a `theme.json` and optional pictures and fonts, so it is data only and cannot run code. Importing is safe-guarded (no paths outside the theme, size limits, pictures and fonts only) and nothing needs a storage permission.
 
-Read the [theme guide](docs/THEMES.md) for every option, then zip [`docs/theme-example/aurora`](docs/theme-example/aurora) as a starting point. Themes are not included in backups; re-import the zip on a new phone. Only share a theme if you have the right to every picture and font in it.
+Read the [theme guide](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) for every option, then zip [`docs/theme-example/aurora`](docs/theme-example/aurora) as a starting point. Themes are not included in backups; re-import the zip on a new phone. Only share a theme if you have the right to every picture and font in it.
 
 ## Install
 
@@ -111,7 +111,7 @@ Or, in Obtainium choose Add App and paste `https://github.com/spignelon/steadfas
 
 ## Privacy
 
-Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to Open-Meteo, and, if you turn on the Safe web filter, downloading its list of adult sites from GitHub (`raw.githubusercontent.com`, about once a week; GitHub sees your IP address like any download). There are no accounts, ads or analytics, and the app doesn't need the broad `QUERY_ALL_PACKAGES` permission. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time. The optional Safe web filter looks only at site names, on the phone, and your network's DNS server (or the Private DNS provider you choose) answers the lookups it lets through. The optional app guard and usage timer use the Accessibility permission only to learn which app is in front: they cannot read the screen, and the time you spend in apps is stored only on your phone.
+Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to Open-Meteo, and, if you turn on the Safe web filter, downloading its list of adult sites from GitHub (`raw.githubusercontent.com`, about once a week; GitHub sees your IP address like any download). There are no accounts, ads or analytics, and the app doesn't need the broad `QUERY_ALL_PACKAGES` permission. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time. The optional Safe web filter looks only at site names, on the phone, and your network's DNS server, or the DNS provider you choose (Cloudflare, Quad9, AdGuard or your own, over encrypted DNS, or a family Private DNS provider with the Private DNS method), answers the lookups it lets through. The optional app guard and usage timer use the Accessibility permission only to learn which app is in front: they cannot read the screen, and the time you spend in apps is stored only on your phone.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -125,7 +125,7 @@ You need JDK 17 and the Android SDK (platform 37.1, build-tools 36 or newer).
 ./gradlew connectedDebugAndroidTest       # UI and storage tests (needs an emulator)
 ```
 
-See [docs/TESTING.md](docs/TESTING.md) for how the unit, property and instrumented tests fit together.
+See [the Testing page on the wiki](https://github.com/spignelon/steadfast-launcher/wiki/Testing) for how the unit, property and instrumented tests fit together.
 
 ## Contributing
 

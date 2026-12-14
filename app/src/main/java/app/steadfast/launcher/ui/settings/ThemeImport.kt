@@ -50,7 +50,7 @@ import app.steadfast.launcher.ui.theme.paletteOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-const val THEME_GUIDE_URL = "https://github.com/spignelon/steadfast-launcher/blob/main/docs/THEMES.md"
+const val THEME_GUIDE_URL = "https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide"
 
 /** The built-in theme tiles, the themes the person imported, and the import button. */
 @Composable

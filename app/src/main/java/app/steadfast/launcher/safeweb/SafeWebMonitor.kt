@@ -38,6 +38,10 @@ class SafeWebMonitor(private val context: Context, private val scope: CoroutineS
     /** Android's Private DNS compared with the host for the current level, as last read. */
     val privateDns: StateFlow<PrivateDnsStatus> = _privateDns
 
+    private val _strictPrivateDns = MutableStateFlow(false)
+    /** Android's Private DNS is set to a provider hostname, which the local filter can't work with (every lookup would fail). */
+    val strictPrivateDns: StateFlow<Boolean> = _strictPrivateDns
+
     @Volatile private var current = SafeWebSettings()
     private val gate = DownGate(GRACE_MS)
     private var lastEnsure = 0L
@@ -66,6 +70,7 @@ class SafeWebMonitor(private val context: Context, private val scope: CoroutineS
 
     fun refreshPrivateDns() {
         _privateDns.value = PrivateDnsCheck.status(context, SafeWebPolicy.privateDnsHost(current.level))
+        _strictPrivateDns.value = PrivateDnsCheck.isHostnameMode(context)
     }
 
     /**

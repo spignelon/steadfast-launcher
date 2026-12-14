@@ -191,6 +191,9 @@ data class BedtimeSettings(
 @Serializable enum class SafeWebLevel { FAMILY, ADULT_ONLY }
 @Serializable enum class SafeWebMethod { LOCAL_VPN, PRIVATE_DNS }
 
+/** Where the local filter sends the name lookups it lets through: the network's own DNS (plain), or a provider over encrypted DNS (DNS-over-TLS). */
+@Serializable enum class DnsProvider { NETWORK, CLOUDFLARE, QUAD9, ADGUARD, CUSTOM }
+
 /** A request to loosen Safe web. It takes effect only after the 7 day wait and the user's confirmation. See SafeWebPolicy. */
 @Serializable enum class SafeWebChange { OFF, LEVEL_ADULT_ONLY, METHOD_PRIVATE_DNS, LEAVE_STRICT }
 
@@ -212,6 +215,10 @@ data class SafeWebSettings(
     val method: SafeWebMethod = SafeWebMethod.LOCAL_VPN,
     val strict: Boolean = false,
     val pending: List<PendingSafeWeb> = emptyList(),
+    /** Only used by the local filter. Changing it never weakens the blocking, so it needs no wait. */
+    val dns: DnsProvider = DnsProvider.NETWORK,
+    /** The host name of the provider when [dns] is CUSTOM. */
+    val dnsHost: String = "",
 )
 
 @Serializable

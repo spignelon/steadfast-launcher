@@ -32,6 +32,7 @@ import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.SteadfastApp
 import app.steadfast.launcher.data.PrivateDnsStatus
 import app.steadfast.launcher.data.SafeWebPolicy
+import app.steadfast.launcher.model.DnsProvider
 import app.steadfast.launcher.model.PendingSafeWeb
 import app.steadfast.launcher.model.SafeWebChange
 import app.steadfast.launcher.model.SafeWebLevel
@@ -43,6 +44,7 @@ import app.steadfast.launcher.safeweb.Blocklist
 import app.steadfast.launcher.safeweb.SafeWebController
 import app.steadfast.launcher.safeweb.SafeWebState
 import app.steadfast.launcher.safeweb.SafeWebStrict
+import app.steadfast.launcher.safeweb.dns.DotProviders
 import app.steadfast.launcher.ui.components.PageScaffold
 import app.steadfast.launcher.ui.components.PillButton
 import app.steadfast.launcher.ui.components.SectionLabel
@@ -85,6 +87,8 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
     val running by SafeWebState.running.collectAsStateWithLifecycle()
     val dns by app.safeWebMonitor.privateDns.collectAsStateWithLifecycle()
     val down by app.safeWebMonitor.down.collectAsStateWithLifecycle()
+    val strictDns by app.safeWebMonitor.strictPrivateDns.collectAsStateWithLifecycle()
+    val dnsFallback by SafeWebState.dnsFallback.collectAsStateWithLifecycle()
     val now by rememberStampNow(vm, 1000)
     val clipboard = androidx.compose.ui.platform.LocalClipboard.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -180,6 +184,7 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
                 ) { method = SafeWebMethod.PRIVATE_DNS }
 
                 if (method == SafeWebMethod.PRIVATE_DNS) PrivateDnsSteps(level, dns, secure, ::copy, waiting == Wait.DNS)
+                if (method == SafeWebMethod.LOCAL_VPN && strictDns) StrictPrivateDnsWarning()
 
                 listError?.let { Text(it, color = p.accent, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) }
                 Spacer(Modifier.height(10.dp))
@@ -202,6 +207,7 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
                         else -> "Strength: ${strengthText(strength)}"
                     },
                 )
+                if (sw.method == SafeWebMethod.LOCAL_VPN && strictDns) StrictPrivateDnsWarning()
                 if (down && sw.method == SafeWebMethod.LOCAL_VPN) Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
                     PillButton(if (waiting == Wait.LIST) "Downloading the list…" else "Start the filter", { switchToVpn = false; begin() }, small = true, enabled = waiting == Wait.NONE)
                 }
@@ -232,6 +238,10 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
                 } else {
                     SettingRow("Private DNS", SafeWebPolicy.privateDnsHost(sw.level))
                     SettingRow("Use the filter on this phone", "Stronger. It needs Android's VPN slot.", onClick = { level = sw.level; switchToVpn = true; begin() })
+                }
+
+                if (sw.method == SafeWebMethod.LOCAL_VPN) {
+                    DnsLookups(sw, dnsFallback) { f -> vm.update { cur -> cur.copy(safeWeb = cur.safeWeb.let(f)) } }
                 }
 
                 SectionLabel("Extra protection")
@@ -274,7 +284,7 @@ fun SafeWebPage(vm: AppViewModel, s: Settings) {
 
             SectionLabel("Good to know")
             Note("It hides adult sites by name. Sites it doesn't know about, and apps that skip the phone's name lookup, are not covered. It is not a substitute for talking about it.")
-            Note("The filter's list of adult sites is downloaded from the open StevenBlack project on GitHub and refreshed about weekly. Name lookups go to your network's usual DNS server (or to the Private DNS provider you chose).")
+            Note("The filter's list of adult sites is downloaded from the open StevenBlack project on GitHub and refreshed about weekly. Name lookups go to your network's usual DNS server, or to the provider you chose under Name lookups (it then sees the names you visit).")
         }
 
         SheetHost(asking != null, { asking = null }) {
@@ -351,4 +361,53 @@ private fun ChoiceRow(title: String, subtitle: String, selected: Boolean, enable
     SettingRow(title, subtitle, onClick = if (enabled) onClick else null) {
         Text(if (selected) "●" else "○", color = if (selected) p.accent else p.textDim, fontSize = 20.sp)
     }
+}
+
+
+/** Android's Private DNS is set to a provider hostname: with the local filter on, every name lookup would fail. */
+@Composable
+private fun StrictPrivateDnsWarning() {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    Text(
+        "Private DNS on this phone is set to a provider hostname. The filter can't work with that: sites would stop loading. Set Private DNS to Automatic or Off.",
+        color = p.accent, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+    )
+    Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
+        PillButton("Open Private DNS settings", {
+            val tries = listOf(Intent("android.settings.PRIVATE_DNS_SETTINGS"), Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS), Intent(AndroidSettings.ACTION_SETTINGS))
+            for (i in tries) if (runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) break
+        }, filled = false, small = true)
+    }
+}
+
+/** Where the local filter sends the lookups it lets through. Choosing never weakens the blocking, so it takes effect at once. */
+@Composable
+private fun DnsLookups(sw: app.steadfast.launcher.model.SafeWebSettings, fallback: Boolean, change: ((app.steadfast.launcher.model.SafeWebSettings) -> app.steadfast.launcher.model.SafeWebSettings) -> Unit) {
+    val p = LocalPalette.current
+    var host by remember(sw.dnsHost) { mutableStateOf(sw.dnsHost) }
+    val hostOk = DotProviders.cleanHost(host) != null
+    SectionLabel("Name lookups")
+    Note("Sites that aren't on the list are looked up by someone. Choose who. Providers are reached over encrypted DNS (DNS-over-TLS), and the blocking is done by Steadfast whichever you pick.")
+    val options = listOf(
+        DnsProvider.NETWORK to "Plain DNS from your Wi-Fi or mobile network. The default.",
+        DnsProvider.CLOUDFLARE to "1.1.1.1, encrypted.",
+        DnsProvider.QUAD9 to "9.9.9.9, encrypted.",
+        DnsProvider.ADGUARD to "AdGuard's resolver without its own blocking, encrypted.",
+        DnsProvider.CUSTOM to "Any DNS-over-TLS host you type below.",
+    )
+    options.forEach { (opt, text) ->
+        ChoiceRow(DotProviders.label(opt), text, sw.dns == opt) { change { it.copy(dns = opt, dnsHost = if (opt == DnsProvider.CUSTOM) it.dnsHost else "") } }
+    }
+    if (sw.dns == DnsProvider.CUSTOM) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
+            TextBox(host, { host = it }, "dns.example.com", Modifier.fillMaxWidth(), onDone = { if (hostOk) change { it.copy(dnsHost = DotProviders.cleanHost(host) ?: it.dnsHost) } })
+            Spacer(Modifier.height(8.dp))
+            PillButton("Save", { change { it.copy(dnsHost = DotProviders.cleanHost(host) ?: it.dnsHost) } }, small = true, enabled = hostOk && DotProviders.cleanHost(host) != sw.dnsHost)
+            if (host.isNotBlank() && !hostOk) Text("Type a host name such as dns.example.com, without https:// or a port.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            if (sw.dnsHost.isBlank()) Text("Until you save a host, your network's DNS is used.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+    if (fallback && sw.dns != DnsProvider.NETWORK)
+        Text("${DotProviders.label(sw.dns, sw.dnsHost)} isn't answering right now, so your network's DNS is used until it does. Blocking is not affected.", color = p.accent, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
 }

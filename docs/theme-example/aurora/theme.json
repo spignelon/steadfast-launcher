@@ -1,6 +1,6 @@
 // Aurora: a small example theme for Steadfast Launcher. Every picture in art/ was made for this
 // example and may be reused freely. Comments and trailing commas are allowed in theme.json.
-// The full list of keys is in docs/THEMES.md.
+// The full list of keys is in the Theme guide on the wiki: https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide
 {
   "format": 1,
   "id": "aurora",

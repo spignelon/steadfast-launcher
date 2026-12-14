@@ -6,7 +6,7 @@ Pull requests and issues are welcome.
 2. **Accept the [CLA](CLA.md).** Opening a pull request means You agree to it. Please tick the box in the PR template.
 3. **Keep it minimal.** The app is deliberately small and calm. A good change removes friction or fixes a bug. Features that add noise, ads, tracking or accounts will not be merged.
 4. **Before you push:** `./gradlew testDebugUnitTest lintDebug assembleDebug` must pass. CI also runs the UI tests on emulators.
-5. **Fix a bug, add a test.** A bug fix should come with a test that fails without it. See [docs/TESTING.md](docs/TESTING.md).
+5. **Fix a bug, add a test.** A bug fix should come with a test that fails without it. See [the Testing page on the wiki](https://github.com/spignelon/steadfast-launcher/wiki/Testing).
 
 ## Building
 
