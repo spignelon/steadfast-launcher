@@ -10,6 +10,11 @@
     <!-- Lets the "pull down notifications" gesture open the shade. A normal permission, granted at install. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Safe web (optional): the filter VPN keeps a quiet notification while it runs, finds the phone's real network, and restarts after a reboot. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Lets timers ring on the dot. Optional: without it the alert may arrive a few minutes late. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
@@ -100,6 +105,27 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/guard_service" />
         </service>
+
+        <!-- Optional. A DNS-only VPN: it carries only name look-ups, to hide adult sites. All other traffic leaves the phone as usual. -->
+        <service
+            android:name=".safeweb.SafeWebVpnService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="true" />
+        </service>
+
+        <receiver
+            android:name=".safeweb.SafeWebBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".timer.TimerAlarmReceiver"

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: lets the emulator test scripts start and stop the filter without going through the screens. -->
+        <receiver
+            android:name="app.steadfast.launcher.debug.DebugSafeWebReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.steadfast.launcher.debug.SAFEWEB_START" />
+                <action android:name="app.steadfast.launcher.debug.SAFEWEB_STOP" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
