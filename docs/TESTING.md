@@ -4,7 +4,7 @@ Three layers, from fast to realistic. All of them run in CI on every push and pu
 
 | Layer | Where | Runs on | What it covers |
 |---|---|---|---|
-| Unit tests | `app/src/test` | JVM, about 20 s | Policy and data code: the wait before a new app arrives, the app limit lock, backup read/merge/restore, profile schedules, search, timers, weather parsing, settings compatibility, theme import |
+| Unit tests | `app/src/test` | JVM, about 20 s | Policy and data code: the wait before a new app can be added, backup read/merge/restore, profile schedules, search, timers, weather parsing, settings compatibility, theme import |
 | Property tests | `app/src/test` (`*InvariantsTest`) | JVM | The same rules on hundreds of random inputs: random clocks and clock jumps, random settings pairs, awkward text, damaged files |
 | Instrumented tests | `app/src/androidTest` | Emulator (API 26 and 34 in CI) | Compose UI behaviour, the storage layer on a real file system, and that the app starts and survives recreation |
 
@@ -27,7 +27,7 @@ Use an emulator, not your own phone.
 
 - Nothing reaches the home screen, a shortcut slot or a gesture before its wait (2 days at least) is over, and never without the person accepting it, whatever the
   timings, and moving the wall clock forward inside one boot changes nothing.
-- A restore over an existing install can only keep or remove access. No limit rises, "no count" is never switched on, a request
+- A restore over an existing install can only keep or remove access. The wait for new apps never gets shorter, a request
   already waiting is never replaced, and everything new starts its full wait at the moment of the restore.
 - Reading any text, however damaged, returns a result and never throws.
 

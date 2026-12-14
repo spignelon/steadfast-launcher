@@ -21,12 +21,9 @@ data class AppRef(val pkg: String, val cls: String, val user: Long, val label: S
     }
 }
 
-/** A point in time recorded with three clocks so the 7-day lock is hard to cheat. */
+/** A point in time recorded with three clocks so the wait for new apps is hard to cheat. */
 @Serializable
 data class Stamp(val wall: Long, val elapsed: Long, val boot: Int)
-
-@Serializable
-data class LimitLock(val changed: Stamp, val emergency: Stamp? = null)
 
 /** When a profile switches itself on. [days] is a bitmask, bit 0 = Monday ... bit 6 = Sunday. Minutes are since local midnight. */
 @Serializable
@@ -46,11 +43,7 @@ data class Profile(
     val id: String,
     val name: String,
     val apps: List<AppRef> = emptyList(),
-    val limit: Int = 8,
-    /** "No count" mode chosen at setup: [limit] is ignored and only the wait gates new apps. */
-    val unlimited: Boolean = false,
     val distractingKeys: Set<String> = emptySet(),
-    val lock: LimitLock? = null,
     val schedule: ProfileSchedule? = null,
 )
 

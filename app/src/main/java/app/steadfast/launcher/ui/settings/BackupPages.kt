@@ -53,7 +53,7 @@ fun BackupPage(vm: AppViewModel, s: Settings) {
         SectionLabel("Good to know")
         Text(
             "Backups don't include your background picture or imported font, and they stay on the device or in the place you save them. " +
-                "Restoring never raises your app limit: the 7 day lock still applies, so a backup can't be used to get around it.",
+                "Restoring never adds an app straight away: apps the backup has that this phone doesn't wait their turn first, so a backup can't be used to get around it.",
             color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = 24.dp),
         )
     }

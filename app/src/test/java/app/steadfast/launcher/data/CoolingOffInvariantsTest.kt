@@ -19,7 +19,7 @@ class CoolingOffInvariantsTest {
     private val runs = 300
 
     private fun app(n: Int) = AppRef("pkg$n", "pkg$n.Main", 0, "App $n")
-    private fun profile(limit: Int = 8, unlimited: Boolean = false) = Profile("personal", "P", limit = limit, unlimited = unlimited)
+    private fun profile() = Profile("personal", "P")
 
     private val hourMs = 60L * 60 * 1000
 
@@ -113,14 +113,15 @@ class CoolingOffInvariantsTest {
         assertEquals(CoolingOffPolicy.MAX_PENDING, list.size)
     }
 
-    @Test fun aFullProfileKeepsTheRequestWaitingInsteadOfDroppingItOrOverfilling() {
+    @Test fun anyNumberOfAppsCanBeAddedOnceTheirWaitIsOver() {
         val t0 = Gen(6).stamp(boot = 1)
         val done = Stamp(t0.wall + 20 * day, t0.elapsed + 20 * day, 1)
-        val full = profile(limit = 3).copy(apps = (1..3).map(::app))
-        val p = app.steadfast.launcher.model.PendingApp("r", Slot.HOME, app(9), "personal", requestedAt = t0)
-        val out = acceptReady(Settings(profiles = listOf(full), pending = listOf(p)), done)
-        assertEquals(3, out.profiles.single().apps.size)
-        assertEquals(listOf("r"), out.pending.map { it.id })
+        val start = profile().copy(apps = (1..30).map(::app))
+        var s = Settings(profiles = listOf(start))
+        repeat(25) { s = s.copy(pending = CoolingOffPolicy.request(s.pending, Slot.HOME, app(100 + it), "personal", t0, "r$it")) }
+        val out = acceptReady(s, done)
+        assertEquals(55, out.profiles.single().apps.size)
+        assertTrue(out.pending.isEmpty())
     }
 
     @Test fun anAppAlreadyOnHomeIsNotAddedTwice() {
@@ -130,16 +131,5 @@ class CoolingOffInvariantsTest {
         val out = acceptReady(Settings(profiles = listOf(profile().copy(apps = listOf(app(1)))), pending = listOf(p)), done)
         assertEquals(1, out.profiles.single().apps.size)
         assertFalse(out.pending.any { it.id == "r" })
-    }
-
-    @Test fun canRequestHomeCountsWaitingRequestsAgainstTheLimit() {
-        val t0 = Gen(9).stamp()
-        val p = profile(limit = 3).copy(apps = listOf(app(1), app(2)))
-        var s = Settings(profiles = listOf(p))
-        assertTrue(CoolingOffPolicy.canRequestHome(s, "personal"))
-        s = s.copy(pending = CoolingOffPolicy.request(s.pending, Slot.HOME, app(3), "personal", t0, "r"))
-        assertFalse(CoolingOffPolicy.canRequestHome(s, "personal"))
-        assertTrue(CoolingOffPolicy.canRequestHome(s.copy(profiles = listOf(p.copy(unlimited = true))), "personal"))
-        assertFalse(CoolingOffPolicy.canRequestHome(s, "nope"))
     }
 }

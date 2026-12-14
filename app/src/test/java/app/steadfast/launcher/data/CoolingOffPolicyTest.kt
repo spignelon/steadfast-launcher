@@ -57,16 +57,6 @@ class CoolingOffPolicyTest {
         assertEquals(s to CoolingOffPolicy.Outcome.GONE, CoolingOffPolicy.accept(s, "nope", at(10.0)))
     }
 
-    @Test fun aFullHomeKeepsTheRequestUntilThereIsRoom() {
-        val full = Profile("personal", "P", apps = listOf(app(8), app(9)), limit = 2)
-        val s = Settings(profiles = listOf(full), pending = listOf(home()))
-        val (out, o) = CoolingOffPolicy.accept(s, "r1", at(3.0))
-        assertEquals(CoolingOffPolicy.Outcome.HOME_FULL, o)
-        assertEquals(s, out)
-        val room = s.copy(profiles = listOf(full.copy(apps = listOf(app(8)))))
-        assertEquals(CoolingOffPolicy.Outcome.ADDED, CoolingOffPolicy.accept(room, "r1", at(3.0)).second)
-    }
-
     @Test fun aLongerWaitIsKeptPerRequestInWholeDays() {
         val l = CoolingOffPolicy.request(emptyList(), Slot.HOME, app(1), "personal", start, "r", waitHours = 96)
         assertEquals(96, l.single().waitHours)
@@ -153,27 +143,15 @@ class CoolingOffPolicyTest {
 
     @Test fun commitPutsTheAppOnHomeAndClearsTheRequest() {
         val p = home()
-        val s = Settings(profiles = listOf(Profile("personal", "P", limit = 3)), pending = listOf(p))
+        val s = Settings(profiles = listOf(Profile("personal", "P")), pending = listOf(p))
         val out = acceptReady(s, at(3.0))
         assertEquals(listOf("pkg1"), out.profiles.single().apps.map { it.pkg })
         assertTrue(out.pending.isEmpty())
     }
 
-    @Test fun aFullProfileKeepsTheDueRequestUntilThereIsRoom() {
-        val full = Profile("personal", "P", apps = listOf(app(8), app(9)), limit = 2)
-        val p = home()
-        val s = Settings(profiles = listOf(full), pending = listOf(p))
-        val out = acceptReady(s, at(3.0))
-        assertEquals(2, out.profiles.single().apps.size)
-        assertEquals(1, out.pending.size)
-        val room = s.copy(profiles = listOf(full.copy(apps = listOf(app(8)))))
-        assertEquals(2, acceptReady(room, at(3.0)).profiles.single().apps.size)
-    }
-
-    @Test fun unlimitedProfilesIgnoreTheCount() {
-        val prof = Profile("personal", "P", apps = (1..30).map(::app).map { it.copy(pkg = "x${it.pkg}") }, limit = 8, unlimited = true)
-        val p = home(a = app(99))
-        val out = acceptReady(Settings(profiles = listOf(prof), pending = listOf(p)), at(3.0))
+    @Test fun thereIsNoLimitOnHowManyAppsCanBeAdded() {
+        val prof = Profile("personal", "P", apps = (1..30).map(::app).map { it.copy(pkg = "x${it.pkg}") })
+        val out = acceptReady(Settings(profiles = listOf(prof), pending = listOf(home(a = app(99)))), at(3.0))
         assertEquals(31, out.profiles.single().apps.size)
     }
 
@@ -181,17 +159,6 @@ class CoolingOffPolicyTest {
         val p = home(profile = "gone")
         val out = acceptReady(Settings(pending = listOf(p)), at(3.0))
         assertTrue(out.pending.isEmpty())
-    }
-
-    @Test fun canRequestHomeCountsWaitingRequestsAgainstTheLimit() {
-        val prof = Profile("personal", "P", apps = listOf(app(1), app(2)), limit = 4)
-        var s = Settings(profiles = listOf(prof))
-        assertTrue(CoolingOffPolicy.canRequestHome(s, "personal"))
-        s = s.copy(pending = listOf(home(a = app(3))))
-        assertTrue(CoolingOffPolicy.canRequestHome(s, "personal"))
-        s = s.copy(pending = listOf(home("a", app(3)), home("b", app(4))))
-        assertEquals(false, CoolingOffPolicy.canRequestHome(s, "personal"))
-        assertTrue(CoolingOffPolicy.canRequestHome(s.copy(profiles = listOf(prof.copy(unlimited = true))), "personal"))
     }
 
     @Test fun shortcutsAndGesturesAreAppliedAfterTheirWait() {

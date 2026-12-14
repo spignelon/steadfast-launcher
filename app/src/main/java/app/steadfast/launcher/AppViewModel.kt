@@ -26,7 +26,6 @@ import android.content.Intent
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import app.steadfast.launcher.data.LimitLockPolicy
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.data.BedtimePolicy
 import app.steadfast.launcher.model.BedtimeSettings
@@ -48,7 +47,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Profile
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.Stamp
@@ -61,7 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Route { SETTINGS, PICKER, LIMIT, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT }
+enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -425,8 +423,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val s = settings.value ?: return null
         if (n.isEmpty() || s.profiles.size >= MAX_PROFILES) return null
         val id = UUID.randomUUID().toString()
-        val stamp = now()
-        update { it.copy(profiles = it.profiles + Profile(id = id, name = n, lock = LimitLock(changed = stamp))) }
+        update { it.copy(profiles = it.profiles + Profile(id = id, name = n)) }
         return id
     }
 
@@ -492,20 +489,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun now(): Stamp = app.steadfast.launcher.data.Clocks.stamp(getApplication())
 
-    // ---- home apps & limit ----
+    // ---- home apps ----
 
     /** Taking an app off home is immediate. */
     fun removeHomeApp(ref: AppRef) = updateProfile { p -> p.copy(apps = p.apps.filterNot { it.key == ref.key }) }
 
     /**
      * Asks for an app to be added to the active profile's home. When the wait is over the person adds it or declines it.
-     * In count mode it has to fit under the limit together with the requests already waiting.
      */
     fun requestHomeApp(ref: AppRef): Boolean {
         val s = settings.value ?: return false
         val p = s.profile
         if (p.apps.any { it.key == ref.key } || s.pending.any { it.slot == Slot.HOME && it.profileId == p.id && it.app.key == ref.key }) return false
-        if (!CoolingOffPolicy.canRequestHome(s, p.id)) { toast("Your home is full. Remove an app first."); return false }
         val stamp = now(); val id = UUID.randomUUID().toString()
         update { cur -> cur.copy(pending = CoolingOffPolicy.request(cur.pending, Slot.HOME, ref, p.id, stamp, id, cur.addWaitHours)) }
         toast("Requested. You can add it in ${CoolingOffPolicy.waitLabel(s.addWaitHours)}.")
@@ -521,7 +516,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             when (withContext(Dispatchers.IO) { container.requests.accept(id) }) {
                 CoolingOffPolicy.Outcome.ADDED -> toast("Added")
-                CoolingOffPolicy.Outcome.HOME_FULL -> toast("Your home is full. Remove an app first.")
                 CoolingOffPolicy.Outcome.NOT_READY -> toast("Not ready yet")
                 CoolingOffPolicy.Outcome.GONE -> Unit
             }
@@ -540,25 +534,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (index !in p.apps.indices || to !in p.apps.indices) p
         else p.copy(apps = p.apps.toMutableList().also { val a = it.removeAt(index); it.add(to, a) })
     }
-
-    /** Lowering the limit is always allowed; raising needs the lock to have expired (or emergency unlock). */
-    fun setLimit(newLimit: Int): Boolean {
-        val s = settings.value ?: return false
-        val p = s.profile
-        if (newLimit < p.apps.size || newLimit < 1) return false
-        if (!p.unlimited && newLimit == p.limit) return false
-        val now = now()
-        // Going from "no count" to a number only lowers the ceiling, so it is allowed at once.
-        if (!p.unlimited && newLimit > p.limit && !LimitLockPolicy.canRaiseNow(p.lock, now)) return false
-        updateProfile { it.copy(limit = newLimit, unlimited = false, lock = LimitLock(changed = now)) }
-        return true
-    }
-
-    fun startEmergencyUnlock() = updateProfile { p ->
-        p.copy(lock = (p.lock ?: LimitLock(changed = now())).copy(emergency = now()))
-    }
-
-    fun cancelEmergencyUnlock() = updateProfile { p -> p.copy(lock = p.lock?.copy(emergency = null)) }
 
     // ---- app guard and floating timer ----
 
@@ -587,15 +562,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setTimerApp(pkg: String, on: Boolean) = updateGuard { it.copy(timerPkgs = if (on) it.timerPkgs + pkg else it.timerPkgs - pkg) }
 
-    /** [limit] null = "no count": the apps you picked are the ones, and more can only come through the delay. */
-    fun finishOnboarding(limit: Int?, apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null, bedtime: Boolean = false, addWaitHours: Int = CoolingOffPolicy.DEFAULT_WAIT_HOURS) = update { s ->
+    fun finishOnboarding(apps: List<AppRef>, guard: app.steadfast.launcher.model.GuardSettings? = null, bedtime: Boolean = false, addWaitHours: Int = CoolingOffPolicy.DEFAULT_WAIT_HOURS) = update { s ->
         s.copy(
             onboarded = true,
             addWaitHours = CoolingOffPolicy.cleanWaitHours(addWaitHours),
             bedtime = if (bedtime) s.bedtime.copy(enabled = true) else s.bedtime,
             guard = guard?.let { g -> if (g.timer && g.timerPkgs.isEmpty()) g.copy(timerPkgs = apps.filter { !it.isShortcut }.mapTo(HashSet()) { it.pkg }) else g } ?: s.guard,
             profiles = s.profiles.map {
-                if (it.id == s.activeProfile) it.copy(limit = limit ?: maxOf(apps.size, 1), unlimited = limit == null, apps = apps, lock = LimitLock(changed = now())) else it
+                if (it.id == s.activeProfile) it.copy(apps = apps) else it
             },
         )
     }

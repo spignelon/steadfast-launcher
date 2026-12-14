@@ -10,7 +10,6 @@ import app.steadfast.launcher.model.Slot
 import app.steadfast.launcher.model.Background
 import app.steadfast.launcher.model.CardPrefs
 import app.steadfast.launcher.model.CardType
-import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Note
 import app.steadfast.launcher.model.Profile
 import app.steadfast.launcher.model.Settings
@@ -21,7 +20,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.math.min
 
 /** Everything worth keeping, in one human-readable file. Pictures and imported fonts are not included. */
 @Serializable
@@ -48,9 +46,8 @@ sealed interface BackupResult {
 object BackupCodec {
     const val MAX_BYTES = 5 * 1024 * 1024
     const val MAX_PROFILES = 6
-    const val MIN_LIMIT = 3
-    const val MAX_LIMIT = 30
     const val MAX_TIMER_APPS = 500
+    const val MAX_APPS = 500
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
 
@@ -73,8 +70,7 @@ object BackupCodec {
     /** Fixes up anything a hand-edited or damaged file could break. */
     fun sanitize(s: Settings): Settings {
         val profiles = s.profiles.distinctBy { it.id }.take(MAX_PROFILES).map { p ->
-            val limit = p.limit.coerceIn(MIN_LIMIT, MAX_LIMIT)
-            p.copy(name = p.name.trim().take(24).ifBlank { "Profile" }, limit = limit, apps = p.apps.distinctBy { it.key }.take(limit))
+            p.copy(name = p.name.trim().take(24).ifBlank { "Profile" }, apps = p.apps.distinctBy { it.key }.take(MAX_APPS))
         }.ifEmpty { listOf(Profile(id = "personal", name = "Personal")) }
         val active = if (profiles.any { it.id == s.activeProfile }) s.activeProfile else profiles.first().id
         val cards = CardType.entries.map { type -> s.cards.firstOrNull { it.type == type } ?: CardPrefs(type) }
@@ -104,7 +100,7 @@ object BackupCodec {
      *
      * On a fresh install ([freshInstall]) the backup is taken as is, but anything waiting for its turn starts the wait again,
      * because stamps from another phone mean nothing here. Otherwise a restore can only take access away or keep it:
-     * no limit goes up, "no count" can't be switched on, and the wait for new apps can't get shorter, and any app the backup would newly put on home or behind a
+     * the wait for new apps can't get shorter, and any app the backup would newly put on home or behind a
      * shortcut or gesture becomes a request that has to wait the full delay. So a restore is never a way around it.
      * Files for pictures and fonts live on this device, so those choices stay as they are here.
      */
@@ -123,7 +119,6 @@ object BackupCodec {
         if (freshInstall) {
             return clean.copy(
                 onboarded = true, theme = theme,
-                profiles = clean.profiles.map { it.copy(lock = LimitLock(changed = now)) },
                 pending = clean.pending.map { it.copy(requestedAt = now, notified = false) },
             )
         }
@@ -139,20 +134,12 @@ object BackupCodec {
             val local = localById[b.id]
             if (local == null) {
                 // A profile this device doesn't have: it comes back empty, and its apps wait their turn.
-                val limit = min(b.limit, current.profile.limit)
-                val unlimitedOk = b.unlimited && current.profile.unlimited
-                b.copy(limit = limit, unlimited = unlimitedOk, lock = LimitLock(changed = now), apps = emptyList()).also {
-                    b.apps.take(if (unlimitedOk) CoolingOffPolicy.MAX_PENDING else limit).forEach { a -> ask(Slot.HOME, a, b.id) }
-                }
+                b.copy(apps = emptyList()).also { b.apps.take(CoolingOffPolicy.MAX_PENDING).forEach { a -> ask(Slot.HOME, a, b.id) } }
             } else {
+                // Apps the backup has that this profile already has are kept; the others have to wait their turn.
                 val localKeys = local.apps.mapTo(HashSet()) { it.key }
-                val limit = if (local.unlimited && b.unlimited) local.limit else if (local.unlimited) b.limit else min(b.limit, local.limit)
-                val unlimited = local.unlimited && b.unlimited
-                val kept = b.apps.filter { it.key in localKeys }.let { if (unlimited) it else it.take(limit) }
-                // Apps the backup has on home that aren't here are requests, as long as they'd fit.
-                val room = if (unlimited) Int.MAX_VALUE else limit - kept.size
-                b.apps.filter { it.key !in localKeys }.take(maxOf(room, 0)).forEach { a -> ask(Slot.HOME, a, b.id) }
-                b.copy(limit = limit, unlimited = unlimited, lock = local.lock, apps = kept)
+                b.apps.filter { it.key !in localKeys }.forEach { a -> ask(Slot.HOME, a, b.id) }
+                b.copy(apps = b.apps.filter { it.key in localKeys })
             }
         }
 

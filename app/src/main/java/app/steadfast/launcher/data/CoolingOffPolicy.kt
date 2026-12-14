@@ -28,12 +28,23 @@ object CoolingOffPolicy {
     fun waitMs(p: PendingApp): Long = cleanWaitHours(p.waitHours) * HOUR
 
     /** The wait is over: the request can be added or declined. */
-    fun isReady(p: PendingApp, now: Stamp): Boolean = LimitLockPolicy.elapsedSince(p.requestedAt, now) >= waitMs(p)
+    fun isReady(p: PendingApp, now: Stamp): Boolean = elapsedSince(p.requestedAt, now) >= waitMs(p)
 
     /** Time left before the request is ready (0 once it is). */
-    fun remainingMs(p: PendingApp, now: Stamp): Long = (waitMs(p) - LimitLockPolicy.elapsedSince(p.requestedAt, now)).coerceAtLeast(0L)
+    fun remainingMs(p: PendingApp, now: Stamp): Long = (waitMs(p) - elapsedSince(p.requestedAt, now)).coerceAtLeast(0L)
 
-    /** The wait can be made longer at any time (a whole number of days, up to 30) but never shorter, like the app limit and "no count". */
+    /**
+     * Time that really passed between [then] and [now]. Inside one boot only the monotonic clock counts, so moving the date forward
+     * does nothing; after a reboot the wall clock is used, and a backwards wall clock never shortens a wait.
+     */
+    fun elapsedSince(then: Stamp, now: Stamp): Long {
+        val wall = now.wall - then.wall
+        val sameBoot = then.boot == now.boot && now.elapsed >= then.elapsed
+        val delta = if (sameBoot) minOf(wall, now.elapsed - then.elapsed) else wall
+        return maxOf(0L, delta)
+    }
+
+    /** The wait can be made longer at any time (a whole number of days, up to 30) but never shorter. */
     fun canSetWait(current: Int, wanted: Int): Boolean =
         wanted % STEP_HOURS == 0 && wanted in MIN_WAIT_HOURS..MAX_WAIT_HOURS && wanted > cleanWaitHours(current)
 
@@ -70,18 +81,11 @@ object CoolingOffPolicy {
     /** Declining a ready request, or cancelling one that is still waiting. */
     fun cancel(list: List<PendingApp>, id: String): List<PendingApp> = list.filterNot { it.id == id }
 
-    /** Requests that would still fit: in count mode, apps plus waiting home requests must stay under the limit. */
-    fun canRequestHome(s: Settings, profileId: String): Boolean {
-        val p = s.profiles.firstOrNull { it.id == profileId } ?: return false
-        if (p.unlimited) return true
-        return p.apps.size + s.pending.count { it.slot == Slot.HOME && it.profileId == profileId } < p.limit
-    }
-
-    enum class Outcome { ADDED, NOT_READY, HOME_FULL, GONE }
+    enum class Outcome { ADDED, NOT_READY, GONE }
 
     /**
      * The person accepted request [id]: puts the app where it was asked for and clears the request. Only a request whose wait is
-     * over can be accepted. A full profile keeps the request (HOME_FULL) until there is room; a request for a profile that no longer
+     * over can be accepted. A request for a profile that no longer
      * exists is dropped (GONE).
      */
     fun accept(s: Settings, id: String, now: Stamp): Pair<Settings, Outcome> {
@@ -94,7 +98,6 @@ object CoolingOffPolicy {
                 val prof = out.profiles.firstOrNull { it.id == p.profileId } ?: return out to Outcome.GONE
                 when {
                     prof.apps.any { it.key == p.app.key } -> Unit
-                    !prof.unlimited && prof.apps.size >= prof.limit -> return s to Outcome.HOME_FULL
                     else -> out = out.copy(profiles = out.profiles.map { if (it.id == prof.id) it.copy(apps = it.apps + p.app) else it })
                 }
             }

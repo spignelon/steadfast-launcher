@@ -52,7 +52,7 @@ class RequestNotifier(private val context: Context, private val store: SettingsS
             fresh = CoolingOffPolicy.needNotice(s.pending, now)
             if (fresh.isEmpty()) s else s.copy(pending = CoolingOffPolicy.markNotified(s.pending, fresh.mapTo(HashSet()) { it.id }))
         }
-        fresh.forEach { post(it, fullHome = false) }
+        fresh.forEach { post(it) }
         reschedule(store.data.first().pending)
     }
 
@@ -68,17 +68,12 @@ class RequestNotifier(private val context: Context, private val store: SettingsS
     suspend fun accept(id: String): Outcome {
         val now = Clocks.stamp(context)
         var outcome = Outcome.GONE
-        var label = ""
         store.update { s ->
-            label = s.pending.firstOrNull { it.id == id }?.app?.label.orEmpty()
             val (next, o) = CoolingOffPolicy.accept(s, id, now)
             outcome = o
             next
         }
-        when (outcome) {
-            Outcome.HOME_FULL -> store.data.first().pending.firstOrNull { it.id == id }?.let { post(it, fullHome = true) }
-            else -> cancelNotification(id)
-        }
+        cancelNotification(id)
         reschedule(store.data.first().pending)
         return outcome
     }
@@ -91,12 +86,12 @@ class RequestNotifier(private val context: Context, private val store: SettingsS
 
     fun cancelNotification(id: String) = notifications.cancel(notificationId(id))
 
-    private fun post(p: PendingApp, fullHome: Boolean) {
+    private fun post(p: PendingApp) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val title = if (fullHome) "Your home is full" else "${p.app.label} is ready to add"
-        val text = if (fullHome) "Remove an app first, then add ${p.app.label} from Settings." else "Your wait is over. Add it, or decline."
+        val title = "${p.app.label} is ready to add"
+        val text = "Your wait is over. Add it, or decline."
         val b = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_add)
             .setContentTitle(title)
@@ -105,10 +100,8 @@ class RequestNotifier(private val context: Context, private val store: SettingsS
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setContentIntent(openApp())
-        if (!fullHome) {
-            b.addAction(0, "Add", action(p.id, ACTION_ACCEPT))
-            b.addAction(0, "Decline", action(p.id, ACTION_DECLINE))
-        }
+        b.addAction(0, "Add", action(p.id, ACTION_ACCEPT))
+        b.addAction(0, "Decline", action(p.id, ACTION_DECLINE))
         notifications.notify(notificationId(p.id), b.build())
     }
 

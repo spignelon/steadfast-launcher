@@ -38,7 +38,6 @@ import app.steadfast.launcher.ui.notes.NotesListPage
 import app.steadfast.launcher.ui.settings.AppearancePage
 import app.steadfast.launcher.ui.settings.CardsPage
 import app.steadfast.launcher.ui.settings.HomeAppsPage
-import app.steadfast.launcher.ui.settings.LimitPage
 import app.steadfast.launcher.ui.settings.SettingsHome
 import app.steadfast.launcher.ui.settings.ProfilesPage
 import app.steadfast.launcher.ui.settings.ProfileEditPage
@@ -156,7 +155,6 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.SETTINGS -> SettingsHome(vm, s)
                         Route.PICKER -> HomeAppsPage(vm, s)
                         Route.ARRANGE -> HomeAppsPage(vm, s, startArranging = true)
-                        Route.LIMIT -> LimitPage(vm, s)
                         Route.ADD_WAIT -> app.steadfast.launcher.ui.settings.AddWaitPage(vm, s)
                         Route.APPEARANCE -> AppearancePage(vm, s)
                         Route.CARDS -> CardsPage(vm, s)

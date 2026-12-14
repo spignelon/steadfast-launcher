@@ -4,7 +4,6 @@ import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.GestureAction
 import app.steadfast.launcher.model.GestureSettings
 import app.steadfast.launcher.model.GestureType
-import app.steadfast.launcher.model.LimitLock
 import app.steadfast.launcher.model.Note
 import app.steadfast.launcher.model.PendingApp
 import app.steadfast.launcher.model.Profile
@@ -33,10 +32,8 @@ class Gen(val seed: Int) {
     }
 
     fun profile(id: String): Profile {
-        val limit = r.nextInt(BackupCodec.MIN_LIMIT, BackupCodec.MAX_LIMIT + 1)
-        val unlimited = r.nextInt(4) == 0
-        val apps = List(r.nextInt(0, if (unlimited) 15 else limit + 1)) { app() }.distinctBy { it.key }
-        return Profile(id, "Profile $id", apps, limit, unlimited, lock = if (r.nextBoolean()) LimitLock(stamp()) else null)
+        val apps = List(r.nextInt(0, 15)) { app() }.distinctBy { it.key }
+        return Profile(id, "Profile $id", apps)
     }
 
     fun gesture(): GestureAction = when (r.nextInt(4)) {
