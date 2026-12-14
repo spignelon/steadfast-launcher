@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.steadfast.launcher.AppViewModel
+import app.steadfast.launcher.Route
 import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.ui.components.CircleIconButton
 import app.steadfast.launcher.ui.components.PillButton
@@ -48,7 +49,7 @@ import app.steadfast.launcher.ui.settings.AppPicker
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SIcons
 
-private const val STEPS = 5 // welcome, default launcher, wait, apps, stay on track
+private const val STEPS = 6 // welcome, default launcher, wait, apps, stay on track, safe web
 
 @Composable
 fun Onboarding(vm: AppViewModel) {
@@ -119,7 +120,18 @@ fun Onboarding(vm: AppViewModel) {
                 ) {
                     app.steadfast.launcher.ui.settings.StayOnTrackOptions(guard, guardOn, { f -> guard = f(guard) }, onAllow = { disclosure = true }, bedtime = bedtime, onBedtime = { bedtime = it })
                     Spacer(Modifier.height(16.dp))
-                    PillButton(if (guard.any || bedtime) "Finish" else "Skip", onClick = { vm.finishOnboarding(picked, guard, bedtime, addWait) }, filled = !(guard.any || bedtime) || guardOn)
+                    PillButton(if (guard.any || bedtime) "Next" else "Skip", onClick = { step = 5 }, filled = !(guard.any || bedtime) || guardOn)
+                }
+                5 -> Page(
+                    "Block adult sites?",
+                    "Safe web hides adult websites in every browser and app on this phone. You choose how strict it is and how it runs, here and in Settings. Turning it off later takes 7 days.",
+                ) {
+                    PillButton("Set it up", onClick = {
+                        vm.finishOnboarding(picked, guard, bedtime, addWait)
+                        vm.push(Route.SAFE_WEB)
+                    })
+                    Spacer(Modifier.height(10.dp))
+                    PillButton("Not now", onClick = { vm.finishOnboarding(picked, guard, bedtime, addWait) }, filled = false)
                 }
                 else -> Column(Modifier.fillMaxSize()) { // step 3: choose the apps
                     Text(

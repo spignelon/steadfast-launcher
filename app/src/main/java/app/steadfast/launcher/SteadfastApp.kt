@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Manual dependency container: small app, no DI framework needed. */
@@ -42,6 +44,8 @@ class SteadfastApp : Application() {
         private set
     lateinit var timerScheduler: TimerScheduler
         private set
+    lateinit var safeWebMonitor: app.steadfast.launcher.safeweb.SafeWebMonitor
+        private set
     lateinit var requests: RequestNotifier
         private set
 
@@ -58,6 +62,8 @@ class SteadfastApp : Application() {
         requests = RequestNotifier(this, settings).also { it.createChannel() }
         apps = AppRepository(this, appScope)
         apps.start()
+        safeWebMonitor = app.steadfast.launcher.safeweb.SafeWebMonitor(this, appScope, settings.data.map { it.safeWeb }.distinctUntilChanged())
+        safeWebMonitor.start()
         // Alarms are lost when the phone restarts: finish what is due and arm the next one.
         appScope.launch(Dispatchers.IO) { runCatching { timerScheduler.handleDue() } }
         // Same for the apps waiting to be added: tell the person about any whose wait ended, and keep one alarm armed for the next.

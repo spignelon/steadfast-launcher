@@ -60,6 +60,8 @@ class GuardService : AccessibilityService() {
     private var lastBlockAt = 0L
     private var homeCheckedAt = 0L
     private var isHome = false
+    /** Safe web is switched on but its filter isn't working (after a grace period): only the essentials may open. */
+    @Volatile private var safeWebDown = false
     private val debuggable by lazy { applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -108,6 +110,13 @@ class GuardService : AccessibilityService() {
             }
         }
         scope.launch { app.apps.apps.collect { list -> rebuildWorld(list) } }
+        scope.launch {
+            app.safeWebMonitor.down.collect { d ->
+                safeWebDown = d
+                scheduleBedtimeChecks()
+                if (d) checkFront()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -172,8 +181,8 @@ class GuardService : AccessibilityService() {
 
     /** The rules in force now, as bedtime or as the user's own choice of apps. */
     private fun currentRules(s: Settings): GuardPolicy.Rules {
-        val extra = if (bedtimeActive(s)) setOfNotNull(s.clockApp?.takeIf { !it.isShortcut }?.pkg) else emptySet()
-        return GuardPolicy.rules(s, bedtimeActive(s), essentials + extra, world)
+        val extra = if (bedtimeActive(s) || safeWebDown) setOfNotNull(s.clockApp?.takeIf { !it.isShortcut }?.pkg) else emptySet()
+        return GuardPolicy.rules(s, bedtimeActive(s), essentials + extra, world, safeWebDown)
     }
 
     private fun bedtimeActive(s: Settings) = BedtimePolicy.isActive(s.bedtime, java.time.LocalDateTime.now())
@@ -204,17 +213,18 @@ class GuardService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) { onContentChanged(event); return }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val s = settings ?: return
-        if (!s.onboarded || !(s.guard.any || s.bedtime.enabled)) return
+        if (!s.onboarded || !(s.guard.any || s.bedtime.enabled || s.safeWeb.enabled)) return
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString()
         val now = SystemClock.uptimeMillis()
 
         val bedtime = bedtimeActive(s)
+        val lock = bedtime || safeWebDown
         val rules = currentRules(s)
-        val w = if (bedtime) world.copy(neverBlock = rules.neverBlock) else world
+        val w = if (lock) world.copy(neverBlock = rules.neverBlock) else world
         val withPass = memory.copy(passUntil = maxOf(memory.passUntil, GuardAccess.passUntil()))
         // Bedtime has no hand-offs: a screen of another app inside one of the extra apps is not one of the allowed ones.
-        val verdict = GuardPolicy.decide(pkg, cls, isActivity(pkg, cls), now, rules.chosen, s.guard.allowHandoffs && !bedtime, w, withPass)
+        val verdict = GuardPolicy.decide(pkg, cls, isActivity(pkg, cls), now, rules.chosen, s.guard.allowHandoffs && !lock, w, withPass)
         // A pane or pop-up of some app (not an activity) is not judged here, but it can be the only sign that an app came back
         // from the recent apps, so it gets the same second look as a content change.
         if (verdict == Verdict.SKIP) { onContentChanged(event); return }
@@ -222,7 +232,7 @@ class GuardService : AccessibilityService() {
         memory = GuardPolicy.after(withPass, pkg, verdict)
         if (debuggable) android.util.Log.d("SteadfastGuard", "$pkg/$cls activity=${isActivity(pkg, cls)} -> $verdict home=${steadfastIsHome()} chosen=${pkg in chosen}")
 
-        val closing = verdict == Verdict.BLOCK && (s.guard.closeOthers || bedtime) && steadfastIsHome()
+        val closing = verdict == Verdict.BLOCK && (s.guard.closeOthers || lock) && steadfastIsHome()
         when (verdict) {
             Verdict.SKIP -> {}
             Verdict.SYSTEM -> setTimed(null)
@@ -247,13 +257,14 @@ class GuardService : AccessibilityService() {
         if (pkg == memory.frontPkg && memory.frontAllowed) return
         if (pkg !in world.launchable) return // system UI, keyboards, services: the vast majority of these events
         val s = settings ?: return
-        if (!s.onboarded || !(s.guard.closeOthers || s.bedtime.enabled)) return
+        if (!s.onboarded || !(s.guard.closeOthers || s.bedtime.enabled || safeWebDown)) return
         val bedtime = bedtimeActive(s)
-        if (!bedtime && !s.guard.closeOthers) return
+        val lock = bedtime || safeWebDown
+        if (!lock && !s.guard.closeOthers) return
         val now = SystemClock.uptimeMillis()
         if (memory.passUntil > now || GuardAccess.passUntil() > now) return
         val rules = currentRules(s)
-        val w = if (bedtime) world.copy(neverBlock = rules.neverBlock) else world
+        val w = if (lock) world.copy(neverBlock = rules.neverBlock) else world
         if (GuardPolicy.mayStay(pkg, rules, w)) return
         // An app we closed a moment ago is still tearing its window down; and one that keeps coming back (a picture-in-picture
         // video, an overlay) is left alone for a while instead of throwing the user home every few seconds.
@@ -271,7 +282,8 @@ class GuardService : AccessibilityService() {
      */
     private fun checkFront() {
         val s = settings ?: return
-        if (!s.onboarded || !s.bedtime.enabled || !bedtimeActive(s) || !steadfastIsHome()) return
+        val bedtime = s.bedtime.enabled && bedtimeActive(s)
+        if (!s.onboarded || !(bedtime || safeWebDown) || !steadfastIsHome()) return
         val pkg = memory.frontPkg ?: return
         val rules = currentRules(s)
         val w = world.copy(neverBlock = rules.neverBlock)
@@ -279,7 +291,7 @@ class GuardService : AccessibilityService() {
         if (memory.passUntil > SystemClock.uptimeMillis() || GuardAccess.passUntil() > SystemClock.uptimeMillis()) return
         memory = memory.copy(frontAllowed = false)
         setTimed(null)
-        close(pkg, true)
+        close(pkg, bedtime)
     }
 
     private val bedtimeCheck = object : Runnable {
@@ -296,8 +308,8 @@ class GuardService : AccessibilityService() {
     private fun scheduleBedtimeChecks() {
         main.removeCallbacks(bedtimeCheck)
         val s = settings ?: return
-        if (!s.onboarded || !s.bedtime.enabled) return
-        val active = bedtimeActive(s)
+        if (!s.onboarded || !(s.bedtime.enabled || safeWebDown)) return
+        val active = bedtimeActive(s) || safeWebDown
         val interactive = getSystemService(PowerManager::class.java)?.isInteractive == true
         val wait = if (active) { if (interactive) 15_000L else return } else minOf(msToNextMinute() + 500, 60_000L)
         main.postDelayed(bedtimeCheck, wait)
@@ -316,7 +328,11 @@ class GuardService : AccessibilityService() {
             performGlobalAction(GLOBAL_ACTION_HOME)
             val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             val until = settings?.bedtime?.schedule?.endMin
-            val text = if (bedtime && until != null) "Bedtime. $label opens again at ${ProfileSchedules.clock(until)}" else "$label isn't one of your apps"
+            val text = when {
+                bedtime && until != null -> "Bedtime. $label opens again at ${ProfileSchedules.clock(until)}"
+                safeWebDown -> "Safe web is off. $label opens again once it is back on."
+                else -> "$label isn't one of your apps"
+            }
             Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
         }
         // Some apps start another screen as they close, or were slow to leave: look again twice as things settle.

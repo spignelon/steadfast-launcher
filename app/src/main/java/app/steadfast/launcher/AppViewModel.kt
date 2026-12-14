@@ -29,6 +29,11 @@ import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.data.BedtimePolicy
 import app.steadfast.launcher.model.BedtimeSettings
+import app.steadfast.launcher.data.SafeWebPolicy
+import app.steadfast.launcher.model.SafeWebChange
+import app.steadfast.launcher.model.SafeWebLevel
+import app.steadfast.launcher.model.SafeWebMethod
+import app.steadfast.launcher.model.SafeWebSettings
 import app.steadfast.launcher.model.AppPrefs
 import app.steadfast.launcher.model.GeoPlace
 import app.steadfast.launcher.model.WeatherSettings
@@ -45,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import app.steadfast.launcher.model.Profile
@@ -59,7 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT }
+enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT, SAFE_WEB }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -556,6 +562,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         update { s ->
             val n = BedtimePolicy.clean(f(s.bedtime))
             if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now())) s.copy(bedtime = n) else s
+        }
+        return true
+    }
+
+    // ---- Safe web ----
+
+    /** Switches Safe web on once its method works (the filter is running, or Private DNS shows the right host). No-op when it is already on. */
+    fun enableSafeWeb(level: SafeWebLevel, method: SafeWebMethod, strict: Boolean = false) =
+        update { s -> s.copy(safeWeb = SafeWebPolicy.enable(s.safeWeb, level, method, strict)) }
+
+    /** A stronger setting (family-friendly level, local filter) takes effect at once; a weaker one is refused here and must be requested. */
+    fun tightenSafeWeb(f: (SafeWebSettings) -> SafeWebSettings): Boolean {
+        val cur = settings.value?.safeWeb ?: return false
+        if (!SafeWebPolicy.canChange(cur, f(cur))) return false
+        update { s -> if (SafeWebPolicy.canChange(s.safeWeb, f(s.safeWeb))) s.copy(safeWeb = SafeWebPolicy.prune(f(s.safeWeb))) else s }
+        return true
+    }
+
+    /** Starts the 7-day wait for a weaker setting. Asking again while it waits changes nothing. */
+    fun requestSafeWeb(kind: SafeWebChange) {
+        val t = now(); val id = UUID.randomUUID().toString()
+        update { s -> s.copy(safeWeb = SafeWebPolicy.request(s.safeWeb, kind, t, id)) }
+    }
+
+    fun cancelSafeWeb(id: String) = update { s -> s.copy(safeWeb = SafeWebPolicy.cancel(s.safeWeb, id)) }
+
+    /** Puts a request into effect once its wait is over. Returns false if it isn't ready. */
+    fun confirmSafeWeb(id: String): Boolean {
+        val t = now()
+        val cur = settings.value?.safeWeb ?: return false
+        val after = SafeWebPolicy.confirm(cur, id, t)
+        if (after == cur) return false
+        update { s -> s.copy(safeWeb = SafeWebPolicy.confirm(s.safeWeb, id, t)) }
+        val ctx = getApplication<Application>()
+        if (!after.enabled || after.method != SafeWebMethod.LOCAL_VPN) app.steadfast.launcher.safeweb.SafeWebController.stop(ctx)
+        val keepFilter = after.enabled && after.method == SafeWebMethod.LOCAL_VPN
+        if (!after.strict) {
+            app.steadfast.launcher.safeweb.SafeWebStrict.release(ctx, keepVpn = keepFilter)
+            // Giving up the device-owner role can take Android's always-on VPN with it: make sure the filter is back.
+            if (keepFilter) viewModelScope.launch {
+                delay(1500)
+                if (!app.steadfast.launcher.safeweb.SafeWebState.running.value) app.steadfast.launcher.safeweb.SafeWebController.start(ctx)
+            }
         }
         return true
     }

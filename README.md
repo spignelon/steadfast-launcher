@@ -49,6 +49,10 @@ Three extras that need Android's Accessibility permission, which you switch on y
 
 The service only learns which app is showing (that a window opened or changed), so it knows which app is in front. It cannot read your screen, your messages or what you type, and nothing leaves your phone. On Android 13 and later, an app installed from a file has to be allowed under "restricted settings" first (App info, three dots); Steadfast explains this when you turn it on. The guard only closes things when Steadfast is your home app.
 
+## Safe web (optional)
+
+Hides adult websites on the whole phone, and is slow to turn off. Choose **Family-friendly** (adult sites blocked, plus safe search and YouTube Restricted) or **Adult sites only**, and how it runs: a small DNS filter built into Steadfast (not a real VPN, it only sees site names), Private DNS if you need your own VPN, or **Strict** for power users (two adb commands let Android itself refuse the ways around it). Turning it off, or anything that weakens it, waits 7 days and then asks you to confirm. If it stops working, apps other than the essentials stay closed until it is back. Details and limits: [docs/SAFE_WEB.md](docs/SAFE_WEB.md). The filter downloads its list of adult sites from [StevenBlack/hosts](https://github.com/StevenBlack/hosts) on GitHub when you set it up (MIT, with two CC BY 4.0 sources) and refreshes it weekly; the DNS code uses [dnsjava](https://github.com/dnsjava/dnsjava) (BSD-3-Clause), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Features
 
 **Home**
@@ -107,7 +111,7 @@ Or, in Obtainium choose Add App and paste `https://github.com/spignelon/steadfas
 
 ## Privacy
 
-Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to Open-Meteo. There are no accounts, ads or analytics, and the app doesn't need the broad `QUERY_ALL_PACKAGES` permission. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time. The optional app guard and usage timer use the Accessibility permission only to learn which app is in front: they cannot read the screen, and the time you spend in apps is stored only on your phone.
+Everything stays on your device. The only network use is the optional weather line, which sends the city you chose (or your approximate location) to Open-Meteo, and, if you turn on the Safe web filter, downloading its list of adult sites from GitHub (`raw.githubusercontent.com`, about once a week; GitHub sees your IP address like any download). There are no accounts, ads or analytics, and the app doesn't need the broad `QUERY_ALL_PACKAGES` permission. The lock-screen gesture uses a lock-only device-admin permission that you grant yourself and can remove at any time. The optional Safe web filter looks only at site names, on the phone, and your network's DNS server (or the Private DNS provider you choose) answers the lookups it lets through. The optional app guard and usage timer use the Accessibility permission only to learn which app is in front: they cannot read the screen, and the time you spend in apps is stored only on your phone.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

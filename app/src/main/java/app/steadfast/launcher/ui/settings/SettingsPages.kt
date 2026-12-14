@@ -135,6 +135,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SettingRow("App guard", if (s.guard.closeOthers) "On · closes apps you didn't choose" else "Off · closes apps you didn't choose", onClick = { vm.push(Route.GUARD) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Floating timer", if (s.guard.timer) "On · ${s.guard.timerPkgs.size} apps" else "Off · today's time on the apps you pick", onClick = { vm.push(Route.TIMER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Bedtime", if (s.bedtime.enabled) "On · ${app.steadfast.launcher.data.ProfileSchedules.clock(s.bedtime.schedule.startMin)} to ${app.steadfast.launcher.data.ProfileSchedules.clock(s.bedtime.schedule.endMin)}" else "Off · only essentials open at night", onClick = { vm.push(Route.BEDTIME) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Safe web", if (s.safeWeb.enabled) "On · ${if (s.safeWeb.level == app.steadfast.launcher.model.SafeWebLevel.FAMILY) "Family-friendly" else "Adult sites only"}" else "Off · block adult sites on this phone", onClick = { vm.push(Route.SAFE_WEB) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SectionLabel("System")
         SettingRow(
             "Default launcher", if (default.isDefault) "Steadfast is your home app" else "Not set. Tap to choose Steadfast",
@@ -350,14 +351,14 @@ fun AboutPage(vm: AppViewModel) {
             Text("PRIVACY", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Your apps, tasks and notes stay on this device. The only network use is the optional weather line, which sends the place you chose (or your approximate location) to Open-Meteo.",
+                "Your apps, tasks and notes stay on this device. The only network use is the optional weather line, which sends the place you chose (or your approximate location) to Open-Meteo. If you turn on the Safe web filter, it downloads its list of adult sites from GitHub about once a week; it looks only at site names, on this phone, and the lookups it lets through go to your network's usual DNS server (or the Private DNS provider you chose).",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
             )
             Spacer(Modifier.height(22.dp))
             Text("CREDITS", color = p.accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Weather and air quality data by Open-Meteo.com, licensed CC BY 4.0.\n\nFonts, each under the SIL Open Font License 1.1: Inter, Space Grotesk, JetBrains Mono, Fraunces and Caveat. Their licence texts ship inside the app.\n\nThemes you import are yours: they live only on this phone, and their art belongs to whoever made it.",
+                "Weather and air quality data by Open-Meteo.com, licensed CC BY 4.0.\n\nSafe web's list of adult sites, downloaded from StevenBlack/hosts (MIT, with two CC BY 4.0 sources) and its DNS code uses dnsjava (BSD-3-Clause). Full notices are in the project's THIRD_PARTY_NOTICES file.\n\nFonts, each under the SIL Open Font License 1.1: Inter, Space Grotesk, JetBrains Mono, Fraunces and Caveat. Their licence texts ship inside the app.\n\nThemes you import are yours: they live only on this phone, and their art belongs to whoever made it.",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
             )
         }

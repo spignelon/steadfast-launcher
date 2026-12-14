@@ -142,4 +142,23 @@ class GuardPolicyTest {
         assertTrue(mem.frontChosen)
         assertFalse(GuardPolicy.after(mem, "play", Verdict.BLOCK).frontAllowed)
     }
+
+    // ---- Safe web is down: only the essentials ----
+
+    @Test fun whenSafeWebIsDownOnlyTheEssentialsAreAllowed() {
+        val s = Settings(profiles = listOf(Profile("p", "P", apps = listOf(app("mine")))), activeProfile = "p")
+        val ok = GuardPolicy.rules(s, bedtimeActive = false, essentials = setOf("dialer"), world = world, safeWebDown = false)
+        assertTrue("mine" in ok.chosen)
+        val down = GuardPolicy.rules(s, bedtimeActive = false, essentials = setOf("dialer"), world = world, safeWebDown = true)
+        assertEquals(setOf("dialer"), down.chosen)
+        // Settings stays reachable so the fault can be fixed, unlike bedtime.
+        assertTrue("com.android.settings" in down.neverBlock)
+        assertTrue("app.steadfast.launcher" in down.neverBlock)
+    }
+
+    @Test fun bedtimeStillClosesSettingsEvenWhenSafeWebIsAlsoDown() {
+        val s = Settings()
+        val r = GuardPolicy.rules(s, bedtimeActive = true, essentials = setOf("dialer"), world = world.copy(settingsPkgs = setOf("com.android.settings")), safeWebDown = true)
+        assertFalse("com.android.settings" in r.neverBlock)
+    }
 }

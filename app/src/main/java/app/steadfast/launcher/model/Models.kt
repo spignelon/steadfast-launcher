@@ -188,6 +188,32 @@ data class BedtimeSettings(
     companion object { const val MAX_EXTRA = 2 }
 }
 
+@Serializable enum class SafeWebLevel { FAMILY, ADULT_ONLY }
+@Serializable enum class SafeWebMethod { LOCAL_VPN, PRIVATE_DNS }
+
+/** A request to loosen Safe web. It takes effect only after the 7 day wait and the user's confirmation. See SafeWebPolicy. */
+@Serializable enum class SafeWebChange { OFF, LEVEL_ADULT_ONLY, METHOD_PRIVATE_DNS, LEAVE_STRICT }
+
+@Serializable
+data class PendingSafeWeb(val id: String, val kind: SafeWebChange, val requestedAt: Stamp, val readyNoticed: Boolean = false)
+
+/**
+ * Safe web: adult sites are blocked for every app on the phone.
+ *  - [level] FAMILY also forces SafeSearch and YouTube Restricted; ADULT_ONLY only blocks the adult sites.
+ *  - [method] LOCAL_VPN filters inside the phone with a DNS-only VPN; PRIVATE_DNS relies on a family DNS host set in Android's settings.
+ *  - [strict] means the stronger adb setup is in use (device owner), so it must be left on purpose before it can go.
+ * [enabled] only becomes true once the chosen method is really working. Switching it off, or anything weaker (a lower level, the
+ * other method, leaving strict), waits 7 days; see SafeWebPolicy.
+ */
+@Serializable
+data class SafeWebSettings(
+    val enabled: Boolean = false,
+    val level: SafeWebLevel = SafeWebLevel.FAMILY,
+    val method: SafeWebMethod = SafeWebMethod.LOCAL_VPN,
+    val strict: Boolean = false,
+    val pending: List<PendingSafeWeb> = emptyList(),
+)
+
 @Serializable
 data class Settings(
     /** 2 = quick panel / camera swipe defaults and the delayed-add model. See SettingsMigration. */
@@ -214,6 +240,7 @@ data class Settings(
     val layout: LayoutMode = LayoutMode.SCROLL,
     val guard: GuardSettings = GuardSettings(),
     val bedtime: BedtimeSettings = BedtimeSettings(),
+    val safeWeb: SafeWebSettings = SafeWebSettings(),
     val cards: List<CardPrefs> = listOf(
         CardPrefs(CardType.TODO, expanded = true),
         CardPrefs(CardType.NOTES, expanded = false),
