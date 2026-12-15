@@ -21,6 +21,8 @@ Steadfast shows only the apps you choose, puts a **mindful breathing pause** in 
   Kotlin · Jetpack Compose · Android 8.0+ · about 2 MB · no Google Play Services
 </p>
 
+New here? The [Getting started](https://github.com/spignelon/steadfast-launcher/wiki/Getting-started) and [Usage guide](https://github.com/spignelon/steadfast-launcher/wiki/Usage-guide) pages on the wiki walk through setup and every feature.
+
 ## Mindful pause
 
 Long-press an app on your home screen and pick a 5, 10 or 30 second pause. From then on, opening it shows a slow breathing circle and a countdown. The app can only be opened once the countdown ends, and **Not now** is always one tap away.
