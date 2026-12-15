@@ -1,6 +1,8 @@
 # Steadfast Launcher
 
-**A minimalist Android launcher built for focus.**
+**Your phone, on your terms.**
+
+A minimalist Android launcher built for focus.
 
 [Website](https://steadfast.ujjawalsaini.com) · [Download](../../releases/latest) · [Wiki](https://github.com/spignelon/steadfast-launcher/wiki) · [Privacy](https://steadfast.ujjawalsaini.com/privacy)
 
