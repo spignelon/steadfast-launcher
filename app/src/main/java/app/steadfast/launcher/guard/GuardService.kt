@@ -21,6 +21,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import app.steadfast.launcher.SteadfastApp
 import app.steadfast.launcher.data.BedtimePolicy
+import app.steadfast.launcher.data.Clocks
+import app.steadfast.launcher.data.LimitPolicy
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.model.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +83,7 @@ class GuardService : AccessibilityService() {
             refreshBubble()
             val now = SystemClock.elapsedRealtime()
             if (now - lastSave > 30_000) save()
+            enforceLimitOfFront()
             if (counting()) main.postDelayed(this, 1000)
         }
     }
@@ -104,6 +107,10 @@ class GuardService : AccessibilityService() {
             app.settings.data.collect { s ->
                 settings = s
                 chosen = GuardPolicy.chosen(s)
+                // A request to loosen a limit whose wait is over takes effect (and is saved) here even when Steadfast isn't open.
+                if (s.guard.pendingLimits.isNotEmpty() && LimitPolicy.apply(s.guard, Clocks.stamp(this@GuardService)) !== s.guard) {
+                    scope.launch { app.settings.update { cur -> cur.copy(guard = LimitPolicy.apply(cur.guard, Clocks.stamp(this@GuardService))) } }
+                }
                 refreshBubble()
                 scheduleTick()
                 scheduleBedtimeChecks()
@@ -139,22 +146,9 @@ class GuardService : AccessibilityService() {
 
     private fun rebuildWorld(list: List<app.steadfast.launcher.model.AppRef>) {
         activityCache.clear()
-        val pm = packageManager
-        val never = HashSet<String>().apply {
-            add(packageName); add("com.android.systemui"); add("android")
-            // Settings, file pickers, the dialer and in-call screens must always work, whatever the user chose.
-            addAll(listOf("com.android.documentsui", "com.google.android.documentsui", "com.android.incallui", "com.android.server.telecom", "com.android.emergency"))
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            runCatching { pm.queryIntentActivities(home, PackageManager.MATCH_ALL).forEach { add(it.activityInfo.packageName) } }
-            runCatching { getSystemService(TelecomManager::class.java)?.let { t -> t.defaultDialerPackage?.let(::add); if (Build.VERSION.SDK_INT >= 29) t.systemDialerPackage?.let(::add) } }
-            runCatching { getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) } }
-        }
-        // Settings always works by day. During bedtime it is closed like any other app, so the lock can't be switched off from there.
-        val settingsPkgs = HashSet<String>().apply {
-            add("com.android.settings")
-            runCatching { Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(pm)?.packageName?.let(::add) }
-        }
-        never += settingsPkgs
+        val protectedApps = GuardAccess.protectedApps(this)
+        val never = protectedApps.neverBlock
+        val settingsPkgs = protectedApps.settingsPkgs
         world = GuardWorld(
             launchable = list.filter { !it.isShortcut }.mapTo(HashSet()) { it.pkg },
             launcherClasses = list.filter { !it.isShortcut }.mapTo(HashSet()) { "${it.pkg}/${it.cls}" },
@@ -233,8 +227,11 @@ class GuardService : AccessibilityService() {
         if (debuggable) android.util.Log.d("SteadfastGuard", "$pkg/$cls activity=${isActivity(pkg, cls)} -> $verdict home=${steadfastIsHome()} chosen=${pkg in chosen}")
 
         val closing = verdict == Verdict.BLOCK && (s.guard.closeOthers || lock) && steadfastIsHome()
-        if (verdict != Verdict.SKIP) setTimed(GuardPolicy.timedApp(verdict, pkg, closing, s.guard.timerPkgs, world, packageName))
+        // A daily limit that is used up closes the app whoever let it in (your own app, a hand-off, something Steadfast just started).
+        val limitHit = !closing && verdict != Verdict.SKIP && verdict != Verdict.SYSTEM && s.guard.limits.isNotEmpty() && steadfastIsHome() && overLimit(s, pkg)
+        if (verdict != Verdict.SKIP) setTimed(if (limitHit) null else GuardPolicy.timedApp(verdict, pkg, closing, s.guard.timerPkgs, world, packageName))
         if (closing) close(pkg, bedtime)
+        else if (limitHit) closeForLimit(pkg)
     }
 
     // ---- apps that come to the front without a "window opened" event ----
@@ -252,11 +249,19 @@ class GuardService : AccessibilityService() {
         if (pkg == memory.frontPkg && memory.frontAllowed) return
         if (pkg !in world.launchable) return // system UI, keyboards, services: the vast majority of these events
         val s = settings ?: return
-        if (!s.onboarded || !(s.guard.closeOthers || s.bedtime.enabled || safeWebDown)) return
+        if (!s.onboarded) return
+        val now = SystemClock.uptimeMillis()
+        // An app whose daily limit is used up that comes back without a window event (from the recent apps) is closed again.
+        if (s.guard.limits.isNotEmpty() && pkg !in world.neverBlock && closeLog.mayCloseAgain(pkg, now) && steadfastIsHome() && overLimit(s, pkg)) {
+            memory = memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = false)
+            setTimed(null)
+            closeForLimit(pkg)
+            return
+        }
+        if (!(s.guard.closeOthers || s.bedtime.enabled || safeWebDown)) return
         val bedtime = bedtimeActive(s)
         val lock = bedtime || safeWebDown
         if (!lock && !s.guard.closeOthers) return
-        val now = SystemClock.uptimeMillis()
         if (memory.passUntil > now || GuardAccess.passUntil() > now) return
         val rules = currentRules(s)
         val w = if (lock) world.copy(neverBlock = rules.neverBlock) else world
@@ -315,7 +320,21 @@ class GuardService : AccessibilityService() {
         return (60 - now.second) * 1000L - now.nano / 1_000_000
     }
 
-    private fun close(pkg: String, bedtime: Boolean = false) {
+    private fun closeForLimit(pkg: String) {
+        memory = memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = false)
+        close(pkg, limit = true)
+    }
+
+    /** True when [pkg] has a daily limit and today's time in it has reached that limit. */
+    private fun overLimit(s: Settings, pkg: String): Boolean {
+        if (!usageLoaded || pkg in world.neverBlock) return false
+        val g = LimitPolicy.effective(s.guard) { Clocks.stamp(this) }
+        val minutes = LimitPolicy.limitOf(g, pkg) ?: return false
+        if (timedPkg == pkg) flushUsage()
+        return LimitPolicy.used(minutes, usage.usedMs(pkg, System.currentTimeMillis(), zone(), s.guard.dayStartMin))
+    }
+
+    private fun close(pkg: String, bedtime: Boolean = false, limit: Boolean = false) {
         val now = SystemClock.uptimeMillis()
         closeLog.record(pkg, now)
         if (now - lastBlockAt > 600) {
@@ -324,6 +343,7 @@ class GuardService : AccessibilityService() {
             val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             val until = settings?.bedtime?.schedule?.endMin
             val text = when {
+                limit -> "$label: today's time is used up. It opens again tomorrow"
                 bedtime && until != null -> "Bedtime. $label opens again at ${ProfileSchedules.clock(until)}"
                 safeWebDown -> "Safe web is off. $label opens again once it is back on."
                 else -> "$label isn't one of your apps"
@@ -356,9 +376,25 @@ class GuardService : AccessibilityService() {
         if (pkg == null) save()
     }
 
+    /** The app in front has used up its daily limit while it was open: close it. */
+    private fun enforceLimitOfFront() {
+        val s = settings ?: return
+        val pkg = timedPkg ?: return
+        if (s.guard.limits.isEmpty() || !steadfastIsHome() || !overLimit(s, pkg)) return
+        setTimed(null)
+        closeForLimit(pkg)
+    }
+
+    /** True when the app being timed has a daily limit, so it has to be looked at every second as well as counted. */
+    private fun frontHasLimit(): Boolean {
+        val s = settings ?: return false
+        val pkg = timedPkg ?: return false
+        return s.guard.limits.any { it.pkg == pkg }
+    }
+
     private fun scheduleTick() {
         main.removeCallbacks(tick)
-        if (counting() && settings?.guard?.timer == true) main.postDelayed(tick, 1000)
+        if (counting() && (settings?.guard?.timer == true || frontHasLimit())) main.postDelayed(tick, 1000)
     }
 
     /** Adds the time since the last mark to the app that was in front. */

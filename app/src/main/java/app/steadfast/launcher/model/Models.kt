@@ -167,12 +167,26 @@ data class GuardSettings(
     val timerX: Float = 1f,
     val timerY: Float = 0.25f,
     val dayStartMin: Int = 0,
+    /** Apps that are closed, and can't be opened again until tomorrow, once they have been used this long today. */
+    val limits: List<AppLimit> = emptyList(),
+    /** Requests to loosen a limit (raise it or remove it), each waiting for [limitWaitHours] before it takes effect. */
+    val pendingLimits: List<PendingLimit> = emptyList(),
+    /** How long a request to loosen a limit waits: 24 hours at least, longer in whole days. See LimitPolicy. */
+    val limitWaitHours: Int = 24,
 ) {
     /** True when the accessibility service has anything to do. */
-    val any: Boolean get() = closeOthers || timer
+    val any: Boolean get() = closeOthers || timer || limits.isNotEmpty()
 
     companion object { const val DEFAULT_TIMER_COLOR = 0xE61E1E22L }
 }
+
+/** A daily time limit for one app: [minutes] in front per day (the day starts at [GuardSettings.dayStartMin]). */
+@Serializable
+data class AppLimit(val pkg: String, val minutes: Int)
+
+/** A request to loosen the limit of [pkg]: [minutes] is the new, larger limit, or 0 to remove it. [waitHours] is fixed when it is made. */
+@Serializable
+data class PendingLimit(val id: String, val pkg: String, val minutes: Int, val requestedAt: Stamp, val waitHours: Int = 24)
 
 /**
  * The bedtime lock. While [schedule] is open (and [enabled]) only the phone, messages, contacts, the clock and up to

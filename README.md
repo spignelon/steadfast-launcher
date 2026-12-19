@@ -42,11 +42,12 @@ On setup you **pick the apps you want**, as many or as few as you like, and choo
 
 Search only finds apps already on your home screen, and a backup restore can't be used to sneak apps in: anything it would add becomes a normal waiting request.
 
-## App guard, usage timer and bedtime (optional)
+## App guard, daily limits, usage timer and bedtime (optional)
 
-Three extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). Both are off until you choose them.
+Extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). Both are off until you choose them.
 
 - **App guard** closes any app that isn't one of yours the moment it opens, wherever it was opened from: the Play Store's Open button, an assistant, a notification or the recent apps. Your home apps (focus mode hiding included), your clock, calendar, weather and gesture apps are allowed, and so is anything you open from Steadfast itself. Settings, the phone, keyboards and file pickers are never closed. It is strict by default; an optional switch lets one of your apps open a sign-in or payment page of another app.
+- **Daily limits** close an app once you have used it for the time you set that day (20 minutes of Instagram, 40 of YouTube), and close it again every time you open it until the next day starts. A new or lower limit is instant; a longer limit, or removing one, only takes effect after a wait you choose (1 to 7 days, never less than a day), so a limit that is used up can't be lifted the same day. Settings > Stay on track > Daily limits.
 - **Floating timer** is a small clock that floats over the apps you pick and counts how long you used that app today. Drag it anywhere, change its colour, and choose when a new day starts (for example 4:00 am if you sleep at 3).
 
 - **Bedtime lock** closes everything except the phone, messages, contacts and your clock (so an alarm still works), plus up to two apps you choose (a payment app, a cab), from a time you set until morning. Steadfast's home becomes one short list of those apps. Settings is closed too, and there is no way to end it early: from an hour before it starts until it ends you can only make it stricter (more days, an earlier start, a later end, fewer apps). Calls and emergency numbers always work.
