@@ -46,6 +46,13 @@ private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f
 private fun c(hex: Long) = Color(0xFF000000 or hex)
 
 object Palettes {
+    // The livelier dark family: a deep coloured background that fades to a richer shade, plus one bright accent.
+    val Ocean = Palette(c(0x041224), c(0x0A2D5C), c(0x0F2A4D), c(0xF1F7FF), c(0x9DB8DC), c(0x4DA8FF), c(0x04101F), true)
+    val Indigo = Palette(c(0x0A0A1F), c(0x1B1553), c(0x1C1B45), c(0xF4F3FF), c(0xA6A3D6), c(0x8F7CFF), c(0x0A0A1F), true)
+    val CyanNight = Palette(c(0x06121C), c(0x0E3A4A), c(0x12303F), c(0xEFFAFF), c(0x9CC0CE), c(0x2FD3F0), c(0x031317), true)
+    val Aurora = Palette(c(0x04131A), c(0x0B3A40), c(0x10303A), c(0xEFFBFA), c(0x95C2C4), c(0x2EE6C2), c(0x031614), true)
+    val Ember = Palette(c(0x150708), c(0x3A0E18), c(0x2B1218), c(0xFFF3F1), c(0xD0A3A1), c(0xFF6A55), c(0x1A0505), true)
+    val NeonRose = Palette(c(0x12061A), c(0x3A0F3F), c(0x2C1238), c(0xFFF2FA), c(0xCDA3C6), c(0xFF55A8), c(0x1A0511), true)
     // The minimal family: no accent colour but the text colour itself (Ink & Sage adds one muted green).
     val MonoBlack = Palette(c(0x000000), c(0x0B0B0B), c(0x141414), c(0xF4F4F4), c(0x8C8C8C), c(0xF4F4F4), Color.Black, true)
     val Graphite = Palette(c(0x17181A), c(0x101113), c(0x222427), c(0xECEDEE), c(0x8E9298), c(0xECEDEE), c(0x17181A), true)
@@ -65,6 +72,12 @@ object Palettes {
 
 
     fun of(preset: ThemePreset): Palette = when (preset) {
+        ThemePreset.OCEAN -> Ocean
+        ThemePreset.INDIGO -> Indigo
+        ThemePreset.CYAN_NIGHT -> CyanNight
+        ThemePreset.AURORA -> Aurora
+        ThemePreset.EMBER -> Ember
+        ThemePreset.NEON_ROSE -> NeonRose
         ThemePreset.MONO_BLACK -> MonoBlack
         ThemePreset.GRAPHITE -> Graphite
         ThemePreset.INK_SAGE -> InkSage
@@ -80,10 +93,16 @@ object Palettes {
         ThemePreset.PAPER -> Paper
         ThemePreset.SAND -> Sand
         ThemePreset.GLASS -> Glass
-        ThemePreset.MATERIAL_YOU -> Midnight // resolved with a Context in SteadfastTheme
+        ThemePreset.MATERIAL_YOU -> Ocean // resolved with a Context in SteadfastTheme
     }
 
     val names = mapOf(
+        ThemePreset.OCEAN to "Ocean",
+        ThemePreset.INDIGO to "Indigo",
+        ThemePreset.CYAN_NIGHT to "Cyan Night",
+        ThemePreset.AURORA to "Aurora",
+        ThemePreset.EMBER to "Ember",
+        ThemePreset.NEON_ROSE to "Neon Rose",
         ThemePreset.MONO_BLACK to "Mono Black",
         ThemePreset.GRAPHITE to "Graphite",
         ThemePreset.INK_SAGE to "Ink & Sage",
@@ -103,7 +122,7 @@ object Palettes {
     )
 }
 
-val LocalPalette = staticCompositionLocalOf { Palettes.MonoBlack }
+val LocalPalette = staticCompositionLocalOf { Palettes.Ocean }
 
 @Composable
 fun resolvePalette(theme: ThemeSettings, custom: ThemeSpec? = null): Palette {
