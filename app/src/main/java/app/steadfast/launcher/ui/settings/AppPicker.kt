@@ -3,7 +3,17 @@ package app.steadfast.launcher.ui.settings
 import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +66,8 @@ fun AppPicker(
     bottomPadding: androidx.compose.ui.unit.Dp = 24.dp,
     vm: app.steadfast.launcher.AppViewModel? = null,
     pending: List<app.steadfast.launcher.model.PendingApp> = emptyList(),
+    /** Draws each app's round icon before its name when set (the picker always shows them, whatever the home setting is). */
+    icon: ((AppRef, Int) -> ImageBitmap?)? = null,
 ) {
     val p = LocalPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -110,6 +122,10 @@ fun AppPicker(
                         }.padding(horizontal = 24.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (icon != null) {
+                            RoundAppIcon(ref, PICKER_ICON, icon)
+                            Spacer(Modifier.width(16.dp))
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(ref.label, color = p.text, fontSize = 18.sp, maxLines = 1)
                             if (waiting != null && now != null) Text(pendingStatus(waiting, now), color = p.textDim, fontSize = 12.sp, maxLines = 1)
@@ -145,3 +161,14 @@ private fun appLabelOf(context: android.content.Context, pkg: String): String? =
     val pm = context.packageManager
     pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
 }.getOrNull()
+
+private val PICKER_ICON = 40.dp
+
+/** An app's icon cut to a circle, loaded off the main thread. Leaves an empty circle while it loads or if there is none. */
+@Composable
+internal fun RoundAppIcon(ref: AppRef, size: Dp, icon: (AppRef, Int) -> ImageBitmap?, modifier: Modifier = Modifier) {
+    val px = with(LocalDensity.current) { size.roundToPx() }
+    val bmp by produceState<ImageBitmap?>(null, ref.key, px) { value = withContext(Dispatchers.Default) { icon(ref, px) } }
+    val base = modifier.size(size).clip(CircleShape)
+    bmp?.let { Image(it, null, base) } ?: Box(base.background(LocalPalette.current.text.copy(alpha = 0.06f)))
+}

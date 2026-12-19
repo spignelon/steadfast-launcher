@@ -165,7 +165,7 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false)
             AppPicker(
                 installed, s.profile.apps,
                 onToggle = { ref -> if (ref.key in onHomeKeys) vm.removeHomeApp(ref) else vm.requestHomeApp(ref) },
-                modifier = Modifier.weight(1f), vm = vm, pending = waiting,
+                modifier = Modifier.weight(1f), vm = vm, pending = waiting, icon = vm::icon,
             )
         } else {
             Text(

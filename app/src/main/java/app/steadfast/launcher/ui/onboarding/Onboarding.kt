@@ -139,7 +139,7 @@ fun Onboarding(vm: AppViewModel) {
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 4.dp),
                     )
                     AppPicker(
-                        all = installed, selected = picked, modifier = Modifier.weight(1f),
+                        all = installed, selected = picked, modifier = Modifier.weight(1f), icon = vm::icon,
                         onToggle = { ref -> picked = if (picked.any { it.key == ref.key }) picked.filterNot { it.key == ref.key } else picked + ref },
                     )
                     Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
