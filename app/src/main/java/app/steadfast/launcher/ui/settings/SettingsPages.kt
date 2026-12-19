@@ -206,6 +206,7 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
             onLeaveCustom = { askPreviousLook = true },
         )
         if (activeSpec != null) ThemeManageCard(vm, activeSpec, onRemove = { askRemove = true })
+        ToggleRow("Show app icons", "Round icons next to the names on your home screen", checked = h.showIcons) { v -> home { it.copy(showIcons = v) } }
         SectionLabel("Background")
         ChoiceChips(
             listOf(
@@ -286,7 +287,6 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
             h.listWeight, { v -> home { it.copy(listWeight = v) } },
         )
         ChoiceChips(listOf(TextCaps.NORMAL to "Aa", TextCaps.LOWER to "aa", TextCaps.UPPER to "AA"), h.caps, { v -> home { it.copy(caps = v) } })
-        ToggleRow("Show app icons", checked = h.showIcons) { v -> home { it.copy(showIcons = v) } }
         SectionLabel("Icon pack")
         androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshIconPacks() }
         if (vm.iconPacks.isEmpty()) {
@@ -299,7 +299,7 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
                 listOf<Pair<String?, String>>(null to "App icons") + vm.iconPacks.map { it.pkg to it.label },
                 h.iconPack, { v -> vm.chooseIconPack(v) },
             )
-            if (!h.showIcons) Text("Turn on “Show app icons” to see it.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
+            if (!h.showIcons) Text("Turn on “Show app icons” near the top of this page to see it.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
         }
         ToggleRow("Fade list edges", "Rows dissolve softly at the top and bottom", h.focusFade) { v -> home { it.copy(focusFade = v) } }
         ToggleRow("Haptic feedback", checked = h.haptics) { v -> home { it.copy(haptics = v) } }

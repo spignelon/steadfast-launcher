@@ -87,7 +87,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Show them as one scrolling page or as swipeable tabs
 
 **Looks**
-- 10 themes: Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, plus a custom accent
+- 16 themes: the minimal set (Mono Black, the default, then Graphite, Ink & Sage, Paper White, Fog and Bone) plus Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, and a custom accent. Setup has a "Choose a look" step: swipe through them, turn round app icons on or off, or import a theme `.zip`; all of it can be changed later in Settings > Appearance
 - 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
 - **Custom themes**: import a `.zip` to restyle every screen (colours, shapes, frames, fonts, wallpaper, logo, clock, pause screen, particles). [Make your own](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) with a plain `theme.json` and a folder of pictures; an [example theme](docs/theme-example/aurora) is included
 - 6 clock styles: thin, bold stack, mono, analog, words and HUD (more from a theme)
