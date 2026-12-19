@@ -52,6 +52,33 @@ object GuardAccess {
         }.getOrDefault(false)
     }
 
+    /** The system apps that are never closed, and the Settings app(s) among them. */
+    class Protected(val neverBlock: Set<String>, val settingsPkgs: Set<String>)
+
+    /**
+     * Apps the guard must leave alone whatever the user chose: Steadfast, the system UI, home screens, the phone and in-call screens,
+     * file pickers, the keyboards in use and Settings. Daily limits can't be put on these either.
+     */
+    fun protectedApps(context: Context): Protected {
+        val pm = context.packageManager
+        val never = HashSet<String>().apply {
+            add(context.packageName); add("com.android.systemui"); add("android")
+            // Settings, file pickers, the dialer and in-call screens must always work, whatever the user chose.
+            addAll(listOf("com.android.documentsui", "com.google.android.documentsui", "com.android.incallui", "com.android.server.telecom", "com.android.emergency"))
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            runCatching { pm.queryIntentActivities(home, android.content.pm.PackageManager.MATCH_ALL).forEach { add(it.activityInfo.packageName) } }
+            runCatching { context.getSystemService(android.telecom.TelecomManager::class.java)?.let { t -> t.defaultDialerPackage?.let(::add); if (android.os.Build.VERSION.SDK_INT >= 29) t.systemDialerPackage?.let(::add) } }
+            runCatching { context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) } }
+        }
+        // Settings always works by day. During bedtime it is closed like any other app, so the lock can't be switched off from there.
+        val settingsPkgs = HashSet<String>().apply {
+            add("com.android.settings")
+            runCatching { Intent(Settings.ACTION_SETTINGS).resolveActivity(pm)?.packageName?.let(::add) }
+        }
+        never += settingsPkgs
+        return Protected(never, settingsPkgs)
+    }
+
     fun settingsIntent(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Steadfast's own "App info" page, where Android 13+ keeps "Allow restricted settings" for apps installed from a file. */

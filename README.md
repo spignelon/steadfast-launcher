@@ -42,11 +42,12 @@ On setup you **pick the apps you want**, as many or as few as you like, and choo
 
 Search only finds apps already on your home screen, and a backup restore can't be used to sneak apps in: anything it would add becomes a normal waiting request.
 
-## App guard, usage timer and bedtime (optional)
+## App guard, daily limits, usage timer and bedtime (optional)
 
-Three extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). Both are off until you choose them.
+Extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). Both are off until you choose them.
 
 - **App guard** closes any app that isn't one of yours the moment it opens, wherever it was opened from: the Play Store's Open button, an assistant, a notification or the recent apps. Your home apps (focus mode hiding included), your clock, calendar, weather and gesture apps are allowed, and so is anything you open from Steadfast itself. Settings, the phone, keyboards and file pickers are never closed. It is strict by default; an optional switch lets one of your apps open a sign-in or payment page of another app.
+- **Daily limits** close an app once you have used it for the time you set that day (20 minutes of Instagram, 40 of YouTube), and close it again every time you open it until the next day starts. A new or lower limit is instant; a longer limit, or removing one, only takes effect after a wait you choose (1 to 7 days, never less than a day), so a limit that is used up can't be lifted the same day. Settings > Stay on track > Daily limits.
 - **Floating timer** is a small clock that floats over the apps you pick and counts how long you used that app today. Drag it anywhere, change its colour, and choose when a new day starts (for example 4:00 am if you sleep at 3).
 
 - **Bedtime lock** closes everything except the phone, messages, contacts and your clock (so an alarm still works), plus up to two apps you choose (a payment app, a cab), from a time you set until morning. Steadfast's home becomes one short list of those apps. Settings is closed too, and there is no way to end it early: from an hour before it starts until it ends you can only make it stricter (more days, an earlier start, a later end, fewer apps). Calls and emergency numbers always work.
@@ -76,7 +77,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Touch and hold an empty spot always opens settings
 
 **Weather**
-- Temperature and air quality under the clock from [Open-Meteo](https://open-meteo.com/) (no account or key). Pick a city or use one-shot approximate location, in °C or °F with US or European AQI
+- Temperature and air quality under the clock from [Open-Meteo](https://open-meteo.com/) (no account or key). Pick a city or use one-shot approximate location, in °C or °F with US or European AQI. Setup offers it as an optional step with a plain note about the outside service; skipping leaves it off
 - Tap the line to open your weather app (chosen in settings, or found automatically). Touch and hold refreshes
 
 **Tasks, notes and timers**
@@ -86,7 +87,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Show them as one scrolling page or as swipeable tabs
 
 **Looks**
-- 10 themes: Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, plus a custom accent
+- 16 themes: the minimal set (Mono Black, the default, then Graphite, Ink & Sage, Paper White, Fog and Bone) plus Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, and a custom accent. Setup has a "Choose a look" step: swipe through them, turn round app icons on or off, or import a theme `.zip`; all of it can be changed later in Settings > Appearance
 - 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
 - **Custom themes**: import a `.zip` to restyle every screen (colours, shapes, frames, fonts, wallpaper, logo, clock, pause screen, particles). [Make your own](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) with a plain `theme.json` and a folder of pictures; an [example theme](docs/theme-example/aurora) is included
 - 6 clock styles: thin, bold stack, mono, analog, words and HUD (more from a theme)

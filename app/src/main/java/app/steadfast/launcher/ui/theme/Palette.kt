@@ -46,6 +46,13 @@ private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f
 private fun c(hex: Long) = Color(0xFF000000 or hex)
 
 object Palettes {
+    // The minimal family: no accent colour but the text colour itself (Ink & Sage adds one muted green).
+    val MonoBlack = Palette(c(0x000000), c(0x0B0B0B), c(0x141414), c(0xF4F4F4), c(0x8C8C8C), c(0xF4F4F4), Color.Black, true)
+    val Graphite = Palette(c(0x17181A), c(0x101113), c(0x222427), c(0xECEDEE), c(0x8E9298), c(0xECEDEE), c(0x17181A), true)
+    val InkSage = Palette(c(0x0B0D0C), c(0x070908), c(0x161A18), c(0xEEF1EE), c(0x8A938C), c(0xA9BFA8), c(0x0B0D0C), true)
+    val PaperWhite = Palette(c(0xFAFAFA), c(0xEFEFEF), c(0xFFFFFF), c(0x111111), c(0x686868), c(0x111111), Color.White, false)
+    val Fog = Palette(c(0xECEEF0), c(0xE0E3E6), c(0xFFFFFF), c(0x14181C), c(0x5B636B), c(0x2B3640), Color.White, false)
+    val Bone = Palette(c(0xF2F0EB), c(0xE8E5DE), c(0xFBFAF7), c(0x1B1A18), c(0x66625B), c(0x1B1A18), c(0xF2F0EB), false)
     val Midnight = Palette(c(0x000000), c(0x0C0C14), c(0x15151D), c(0xF2F2F5), c(0x8D8D9C), c(0xFFB454), Color.Black, true)
     val Nord = Palette(c(0x2E3440), c(0x232832), c(0x3B4252), c(0xECEFF4), c(0xA3ABBA), c(0x88C0D0), Color.Black, true)
     val Dracula = Palette(c(0x282A36), c(0x1D1E27), c(0x343746), c(0xF8F8F2), c(0x9DA2C2), c(0xBD93F9), Color.Black, true)
@@ -58,6 +65,12 @@ object Palettes {
 
 
     fun of(preset: ThemePreset): Palette = when (preset) {
+        ThemePreset.MONO_BLACK -> MonoBlack
+        ThemePreset.GRAPHITE -> Graphite
+        ThemePreset.INK_SAGE -> InkSage
+        ThemePreset.PAPER_WHITE -> PaperWhite
+        ThemePreset.FOG -> Fog
+        ThemePreset.BONE -> Bone
         ThemePreset.MIDNIGHT -> Midnight
         ThemePreset.NORD -> Nord
         ThemePreset.DRACULA -> Dracula
@@ -71,6 +84,12 @@ object Palettes {
     }
 
     val names = mapOf(
+        ThemePreset.MONO_BLACK to "Mono Black",
+        ThemePreset.GRAPHITE to "Graphite",
+        ThemePreset.INK_SAGE to "Ink & Sage",
+        ThemePreset.PAPER_WHITE to "Paper White",
+        ThemePreset.FOG to "Fog",
+        ThemePreset.BONE to "Bone",
         ThemePreset.MIDNIGHT to "Midnight",
         ThemePreset.NORD to "Nord",
         ThemePreset.DRACULA to "Dracula",
@@ -84,7 +103,7 @@ object Palettes {
     )
 }
 
-val LocalPalette = staticCompositionLocalOf { Palettes.Midnight }
+val LocalPalette = staticCompositionLocalOf { Palettes.MonoBlack }
 
 @Composable
 fun resolvePalette(theme: ThemeSettings, custom: ThemeSpec? = null): Palette {

@@ -65,7 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT, SAFE_WEB }
+enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT, SAFE_WEB, LIMITS }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -607,6 +607,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         return true
+    }
+
+    // ---- daily limits ----
+
+    /** A new or lower limit applies now; a higher one waits (see LimitPolicy). */
+    fun setLimit(pkg: String, minutes: Int) {
+        val t = now(); val id = UUID.randomUUID().toString()
+        update { s -> s.copy(guard = app.steadfast.launcher.data.LimitPolicy.set(s.guard, pkg, minutes, t, id)) }
+    }
+
+    /** Asks for the limit to go away after the wait. */
+    fun removeLimit(pkg: String) {
+        val t = now(); val id = UUID.randomUUID().toString()
+        update { s -> s.copy(guard = app.steadfast.launcher.data.LimitPolicy.remove(s.guard, pkg, t, id)) }
+    }
+
+    fun cancelLimitRequest(id: String) = update { s -> s.copy(guard = app.steadfast.launcher.data.LimitPolicy.cancel(s.guard, id)) }
+
+    fun setLimitWait(hours: Int) = update { s -> s.copy(guard = app.steadfast.launcher.data.LimitPolicy.setWait(s.guard, hours)) }
+
+    /** Puts requests whose wait is over into effect. Writes only when something was due. */
+    fun tickLimits() {
+        val cur = settings.value?.guard ?: return
+        if (cur.pendingLimits.isEmpty()) return
+        val t = now()
+        if (app.steadfast.launcher.data.LimitPolicy.apply(cur, t) === cur) return
+        update { s -> s.copy(guard = app.steadfast.launcher.data.LimitPolicy.apply(s.guard, t)) }
     }
 
     fun setTimerApp(pkg: String, on: Boolean) = updateGuard { it.copy(timerPkgs = if (on) it.timerPkgs + pkg else it.timerPkgs - pkg) }

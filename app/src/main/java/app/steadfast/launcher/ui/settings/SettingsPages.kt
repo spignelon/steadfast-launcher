@@ -134,6 +134,7 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
         SectionLabel("Stay on track")
         SettingRow("App guard", if (s.guard.closeOthers) "On · closes apps you didn't choose" else "Off · closes apps you didn't choose", onClick = { vm.push(Route.GUARD) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Floating timer", if (s.guard.timer) "On · ${s.guard.timerPkgs.size} apps" else "Off · today's time on the apps you pick", onClick = { vm.push(Route.TIMER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Daily limits", if (s.guard.limits.isNotEmpty()) "On · ${s.guard.limits.size} ${if (s.guard.limits.size == 1) "app" else "apps"}" else "Off · close an app after its time today", onClick = { vm.push(Route.LIMITS) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Bedtime", if (s.bedtime.enabled) "On · ${app.steadfast.launcher.data.ProfileSchedules.clock(s.bedtime.schedule.startMin)} to ${app.steadfast.launcher.data.ProfileSchedules.clock(s.bedtime.schedule.endMin)}" else "Off · only essentials open at night", onClick = { vm.push(Route.BEDTIME) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Safe web", if (s.safeWeb.enabled) "On · ${if (s.safeWeb.level == app.steadfast.launcher.model.SafeWebLevel.FAMILY) "Family-friendly" else "Adult sites only"}" else "Off · block adult sites on this phone", onClick = { vm.push(Route.SAFE_WEB) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SectionLabel("System")
@@ -165,7 +166,7 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false)
             AppPicker(
                 installed, s.profile.apps,
                 onToggle = { ref -> if (ref.key in onHomeKeys) vm.removeHomeApp(ref) else vm.requestHomeApp(ref) },
-                modifier = Modifier.weight(1f), vm = vm, pending = waiting,
+                modifier = Modifier.weight(1f), vm = vm, pending = waiting, icon = vm::icon,
             )
         } else {
             Text(
@@ -205,6 +206,7 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
             onLeaveCustom = { askPreviousLook = true },
         )
         if (activeSpec != null) ThemeManageCard(vm, activeSpec, onRemove = { askRemove = true })
+        ToggleRow("Show app icons", "Round icons next to the names on your home screen", checked = h.showIcons) { v -> home { it.copy(showIcons = v) } }
         SectionLabel("Background")
         ChoiceChips(
             listOf(
@@ -285,7 +287,6 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
             h.listWeight, { v -> home { it.copy(listWeight = v) } },
         )
         ChoiceChips(listOf(TextCaps.NORMAL to "Aa", TextCaps.LOWER to "aa", TextCaps.UPPER to "AA"), h.caps, { v -> home { it.copy(caps = v) } })
-        ToggleRow("Show app icons", checked = h.showIcons) { v -> home { it.copy(showIcons = v) } }
         SectionLabel("Icon pack")
         androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshIconPacks() }
         if (vm.iconPacks.isEmpty()) {
@@ -298,7 +299,7 @@ fun AppearancePage(vm: AppViewModel, s: Settings) {
                 listOf<Pair<String?, String>>(null to "App icons") + vm.iconPacks.map { it.pkg to it.label },
                 h.iconPack, { v -> vm.chooseIconPack(v) },
             )
-            if (!h.showIcons) Text("Turn on “Show app icons” to see it.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
+            if (!h.showIcons) Text("Turn on “Show app icons” near the top of this page to see it.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
         }
         ToggleRow("Fade list edges", "Rows dissolve softly at the top and bottom", h.focusFade) { v -> home { it.copy(focusFade = v) } }
         ToggleRow("Haptic feedback", checked = h.haptics) { v -> home { it.copy(haptics = v) } }

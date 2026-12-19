@@ -50,6 +50,9 @@ import app.steadfast.launcher.ui.theme.paletteOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** What the system file picker should offer when someone imports a theme. */
+val THEME_ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "application/x-zip")
+
 const val THEME_GUIDE_URL = "https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide"
 
 /** The built-in theme tiles, the themes the person imported, and the import button. */
@@ -65,7 +68,7 @@ fun ThemeSection(vm: AppViewModel, s: Settings, onPickCustom: (ThemeSpec) -> Uni
     SectionLabel("Theme")
     FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ThemePreset.entries.forEach { preset ->
-            val pal = if (preset == ThemePreset.MATERIAL_YOU) Palettes.Midnight else Palettes.of(preset)
+            val pal = if (preset == ThemePreset.MATERIAL_YOU) Palettes.MonoBlack else Palettes.of(preset)
             val on = t.customTheme == null && t.preset == preset
             ThemeTile(Palettes.names[preset] ?: "", on, pal.bg.takeIf { !pal.glass } ?: Color(0xFF3A4A66), pal.accent, pal.text, null) {
                 vm.update { app.steadfast.launcher.data.ThemePacks.switchToBuiltIn(it, preset) }
@@ -83,7 +86,7 @@ fun ThemeSection(vm: AppViewModel, s: Settings, onPickCustom: (ThemeSpec) -> Uni
         }
         Column(
             Modifier.width(96.dp).clip(look.shape(18.dp)).pressable(pressedScale = 0.95f) {
-                pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "application/x-zip"))
+                pickZip.launch(THEME_ZIP_TYPES)
             }.border(1.dp, p.line, look.shape(18.dp)).padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

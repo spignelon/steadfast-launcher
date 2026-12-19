@@ -85,12 +85,12 @@ object BackupCodec {
             addWaitHours = CoolingOffPolicy.cleanWaitHours(s.addWaitHours),
             scheduleApplied = null, // let the schedule decide afresh on this device
             home = s.home.copy(listSizeSp = s.home.listSizeSp.coerceIn(12, 60), listSpacingDp = s.home.listSpacingDp.coerceIn(0, 40)),
-            guard = s.guard.copy(
+            guard = LimitPolicy.clean(s.guard.copy(
                 dayStartMin = s.guard.dayStartMin.coerceIn(0, 24 * 60 - 1),
                 timerX = s.guard.timerX.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
                 timerY = s.guard.timerY.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.25f,
                 timerPkgs = s.guard.timerPkgs.take(MAX_TIMER_APPS).toSet(),
-            ),
+            )),
             bedtime = BedtimePolicy.clean(s.bedtime),
             safeWeb = SafeWebPolicy.clean(s.safeWeb),
         )
@@ -121,6 +121,7 @@ object BackupCodec {
             return clean.copy(
                 onboarded = true, theme = theme,
                 pending = clean.pending.map { it.copy(requestedAt = now, notified = false) },
+                guard = LimitPolicy.restart(clean.guard, now),
                 // Safe web comes back as it was, waits start again from now, and Strict is the device's own state, not a file's.
                 safeWeb = clean.safeWeb.copy(strict = false, pending = clean.safeWeb.pending.map { it.copy(requestedAt = now) }),
             )
@@ -177,9 +178,12 @@ object BackupCodec {
             pending = CoolingOffPolicy.request(pending, r.slot, r.app, r.profileId, now, r.id, waitHours)
         }
         // The guard can only get stricter through a restore: it can be switched on, never off, and hand-offs can't be switched on.
+        val limits = LimitPolicy.merge(current.guard, clean.guard)
         val guard = clean.guard.copy(
             closeOthers = current.guard.closeOthers || clean.guard.closeOthers,
             allowHandoffs = current.guard.allowHandoffs && clean.guard.allowHandoffs,
+            // Daily limits only ever get stricter through a restore.
+            limits = limits.limits, pendingLimits = limits.pendingLimits, limitWaitHours = limits.limitWaitHours,
         )
         // Bedtime that is already on here is kept exactly as it is (a restore can't shorten or end it); otherwise the backup's applies.
         val bedtime = if (current.bedtime.enabled) current.bedtime else clean.bedtime

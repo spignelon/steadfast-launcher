@@ -84,7 +84,7 @@ fun SteadfastRoot(vm: AppViewModel) {
     // Profile schedules: check when we come to the front and every 30 seconds while visible.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); vm.tickPending(); vm.refreshWeather(); delay(30_000) } }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tickSchedule(); vm.tickPending(); vm.tickLimits(); vm.refreshWeather(); delay(30_000) } }
     }
 
     // Bedtime: looked at again at every minute change (the system's own minute tick, which is exact), when the time or time zone
@@ -183,6 +183,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.TIMER -> app.steadfast.launcher.ui.settings.TimerPage(vm, s)
                         Route.BEDTIME -> app.steadfast.launcher.ui.settings.BedtimePage(vm, s)
                         Route.SAFE_WEB -> app.steadfast.launcher.ui.settings.SafeWebPage(vm, s)
+                        Route.LIMITS -> app.steadfast.launcher.ui.settings.LimitsPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())
                     }
                     }

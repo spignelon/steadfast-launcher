@@ -24,6 +24,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -596,7 +597,7 @@ internal fun AppRow(
             val density = LocalDensity.current
             val px = with(density) { (home.listSizeSp * 1.1f).dp.roundToPx() }
             val bmp by produceState<ImageBitmap?>(null, ref.key, px, home.iconPack) { value = withContext(Dispatchers.Default) { icon(px) } }
-            bmp?.let { Image(it, null, Modifier.size((home.listSizeSp * 1.1f).dp)) } ?: Spacer(Modifier.size((home.listSizeSp * 1.1f).dp))
+            bmp?.let { Image(it, null, Modifier.size((home.listSizeSp * 1.1f).dp).clip(CircleShape)) } ?: Spacer(Modifier.size((home.listSizeSp * 1.1f).dp))
             Spacer(Modifier.width(14.dp))
         }
         Text(
