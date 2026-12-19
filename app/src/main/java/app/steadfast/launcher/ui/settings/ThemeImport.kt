@@ -69,8 +69,9 @@ fun ThemeSection(vm: AppViewModel, s: Settings, onPickCustom: (ThemeSpec) -> Uni
     FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ThemePreset.entries.forEach { preset ->
             val pal = if (preset == ThemePreset.MATERIAL_YOU) Palettes.MonoBlack else Palettes.of(preset)
+            val swatch = androidx.compose.ui.graphics.lerp(pal.bg, pal.bgEnd, 0.7f)
             val on = t.customTheme == null && t.preset == preset
-            ThemeTile(Palettes.names[preset] ?: "", on, pal.bg.takeIf { !pal.glass } ?: Color(0xFF3A4A66), pal.accent, pal.text, null) {
+            ThemeTile(Palettes.names[preset] ?: "", on, swatch.takeIf { !pal.glass } ?: Color(0xFF3A4A66), pal.accent, pal.text, null) {
                 vm.update { app.steadfast.launcher.data.ThemePacks.switchToBuiltIn(it, preset) }
                 if (t.packRestore != null && t.customTheme != null) onLeaveCustom()
             }

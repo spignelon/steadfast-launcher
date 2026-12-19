@@ -54,8 +54,8 @@ data class AppPrefs(
     val pauseSeconds: Int = 0,
 )
 
-/** Order here is the order of the tiles in Appearance and of the pages in setup. New installs start on MONO_BLACK; saved settings keep what they had. */
-@Serializable enum class ThemePreset { MONO_BLACK, GRAPHITE, INK_SAGE, PAPER_WHITE, FOG, BONE, MIDNIGHT, NORD, DRACULA, GRUVBOX, CATPPUCCIN, ROSEPINE, PAPER, SAND, GLASS, MATERIAL_YOU }
+/** Order here is the order of the tiles in Appearance and of the pages in setup. New installs start on OCEAN; saved settings keep what they had. */
+@Serializable enum class ThemePreset { OCEAN, INDIGO, CYAN_NIGHT, AURORA, EMBER, NEON_ROSE, MONO_BLACK, GRAPHITE, INK_SAGE, PAPER_WHITE, FOG, BONE, MIDNIGHT, NORD, DRACULA, GRUVBOX, CATPPUCCIN, ROSEPINE, PAPER, SAND, GLASS, MATERIAL_YOU }
 /** THEME = the picture, colours and overlay of the imported theme that is in use. */
 @Serializable enum class Background { SOLID, GRADIENT, ANIMATED, WALLPAPER, IMAGE, THEME }
 @Serializable enum class AppFont { SYSTEM, INTER, SPACE_GROTESK, JETBRAINS_MONO, FRAUNCES, CAVEAT, CUSTOM, THEME }
@@ -65,7 +65,7 @@ data class AppPrefs(
 
 @Serializable
 data class ThemeSettings(
-    val preset: ThemePreset = ThemePreset.MONO_BLACK,
+    val preset: ThemePreset = ThemePreset.OCEAN,
     val background: Background = Background.GRADIENT,
     /** Optional ARGB accent override. */
     val accentOverride: Long? = null,

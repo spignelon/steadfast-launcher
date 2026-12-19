@@ -21,11 +21,12 @@ class ThemeDefaultsTest {
         val x = lum(a); val y = lum(b)
         return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
     }
+    private val lively = listOf(ThemePreset.OCEAN, ThemePreset.INDIGO, ThemePreset.CYAN_NIGHT, ThemePreset.AURORA, ThemePreset.EMBER, ThemePreset.NEON_ROSE)
     private val minimal = listOf(ThemePreset.MONO_BLACK, ThemePreset.GRAPHITE, ThemePreset.INK_SAGE, ThemePreset.PAPER_WHITE, ThemePreset.FOG, ThemePreset.BONE)
 
-    @Test fun aFreshInstallStartsOnMonoBlack() {
-        assertEquals(ThemePreset.MONO_BLACK, Settings().theme.preset)
-        assertEquals(Palettes.MonoBlack, Palettes.of(Settings().theme.preset))
+    @Test fun aFreshInstallStartsOnOcean() {
+        assertEquals(ThemePreset.OCEAN, Settings().theme.preset)
+        assertEquals(Palettes.Ocean, Palettes.of(Settings().theme.preset))
     }
 
     @Test fun anInstallThatHadMidnightKeepsMidnight() {
@@ -34,7 +35,7 @@ class ThemeDefaultsTest {
         assertTrue(saved.contains("\"MIDNIGHT\""))
         assertEquals(ThemePreset.MIDNIGHT, AppJson.decodeFromString<Settings>(saved).theme.preset)
         // and so does the default, so it is written for the next start
-        assertTrue(AppJson.encodeToString(Settings()).contains("\"MONO_BLACK\""))
+        assertTrue(AppJson.encodeToString(Settings()).contains("\"OCEAN\""))
     }
 
     @Test fun everyPresetHasANameAndAPalette() {
@@ -42,9 +43,21 @@ class ThemeDefaultsTest {
         assertEquals(ThemePreset.entries.size, Palettes.names.values.toSet().size)
     }
 
-    @Test fun theMinimalThemesComeFirstAndAreReadable() {
-        assertEquals(minimal, ThemePreset.entries.take(minimal.size))
-        minimal.forEach { preset ->
+    @Test fun theLivelyThemesComeFirstAndMinimalOnesFollow() {
+        assertEquals(lively + minimal, ThemePreset.entries.take(lively.size + minimal.size))
+    }
+
+    @Test fun theLivelyThemesHaveAClearAccentAndATintedBackground() {
+        lively.forEach { preset ->
+            val p = Palettes.of(preset)
+            fun sat(c: Color): Float { val mx = maxOf(c.red, c.green, c.blue); val mn = minOf(c.red, c.green, c.blue); return if (mx == 0f) 0f else (mx - mn) / mx }
+            assertTrue("$preset accent is vivid", sat(p.accent) >= 0.45f)
+            assertTrue("$preset background has a tint at the bottom", sat(p.bgEnd) >= 0.5f)
+        }
+    }
+
+    @Test fun theLivelyAndMinimalThemesAreReadable() {
+        (lively + minimal).forEach { preset ->
             val p: Palette = Palettes.of(preset)
             assertTrue("$preset text", contrast(p.text, p.bg) >= 7.0)
             assertTrue("$preset secondary text", contrast(p.textDim, p.bg) >= 4.5)
