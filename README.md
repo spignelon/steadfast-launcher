@@ -44,7 +44,7 @@ Search only finds apps already on your home screen, and a backup restore can't b
 
 ## App guard, daily limits, usage timer and bedtime (optional)
 
-Extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). Both are off until you choose them.
+Extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). All of them are off until you choose them.
 
 - **App guard** closes any app that isn't one of yours the moment it opens, wherever it was opened from: the Play Store's Open button, an assistant, a notification or the recent apps. Your home apps (focus mode hiding included), your clock, calendar, weather and gesture apps are allowed, and so is anything you open from Steadfast itself. Settings, the phone, keyboards and file pickers are never closed. It is strict by default; an optional switch lets one of your apps open a sign-in or payment page of another app.
 - **Daily limits** close an app once you have used it for the time you set that day (20 minutes of Instagram, 40 of YouTube), and close it again every time you open it until the next day starts. A new or lower limit is instant; a longer limit, or removing one, only takes effect after a wait you choose (1 to 7 days, never less than a day), so a limit that is used up can't be lifted the same day. Settings > Stay on track > Daily limits.
