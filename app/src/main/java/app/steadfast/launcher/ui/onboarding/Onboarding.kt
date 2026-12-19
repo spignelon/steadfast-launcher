@@ -50,7 +50,7 @@ import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.SIcons
 
 /** The setup screens in order. Each one names the next, so adding a screen never means renumbering the others. */
-private enum class Step { WELCOME, LOOK, HOME, WAIT, APPS, TRACK, SAFE_WEB;
+private enum class Step { WELCOME, LOOK, HOME, WAIT, APPS, WEATHER, TRACK, SAFE_WEB;
     val next: Step get() = entries[(ordinal + 1).coerceAtMost(entries.size - 1)]
     val previous: Step get() = entries[(ordinal - 1).coerceAtLeast(0)]
 }
@@ -125,6 +125,7 @@ fun Onboarding(vm: AppViewModel) {
                     Spacer(Modifier.height(12.dp))
                     PillButton("Continue", onClick = { step = step.next })
                 }
+                Step.WEATHER -> WeatherStep(vm, settings ?: app.steadfast.launcher.model.Settings(), onContinue = { step = step.next })
                 Step.TRACK -> Page(
                     "Stay on track",
                     "Optional extras. They use one Accessibility permission that you can switch off any time. You can change them later in Settings.",

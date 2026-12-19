@@ -77,7 +77,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Touch and hold an empty spot always opens settings
 
 **Weather**
-- Temperature and air quality under the clock from [Open-Meteo](https://open-meteo.com/) (no account or key). Pick a city or use one-shot approximate location, in °C or °F with US or European AQI
+- Temperature and air quality under the clock from [Open-Meteo](https://open-meteo.com/) (no account or key). Pick a city or use one-shot approximate location, in °C or °F with US or European AQI. Setup offers it as an optional step with a plain note about the outside service; skipping leaves it off
 - Tap the line to open your weather app (chosen in settings, or found automatically). Touch and hold refreshes
 
 **Tasks, notes and timers**
