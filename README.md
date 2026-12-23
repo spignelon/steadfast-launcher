@@ -87,7 +87,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Show them as one scrolling page or as swipeable tabs
 
 **Looks**
-- 22 themes: **Ocean** (the default), Indigo, Cyan Night, Aurora, Ember and Neon Rose (deep coloured backgrounds with one bright accent), the minimal set (Mono Black, Graphite, Ink & Sage, Paper White, Fog and Bone) and Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, and a custom accent. Setup has a "Choose a look" step: swipe through them, turn round app icons on or off, or import a theme `.zip`; all of it can be changed later in Settings > Appearance
+- 22 themes: **Material You** (the default: colours from your phone's wallpaper; Ocean's colours below Android 12), Ocean, Indigo, Cyan Night, Aurora, Ember and Neon Rose (deep coloured backgrounds with one bright accent), the minimal set (Mono Black, Graphite, Ink & Sage, Paper White, Fog and Bone) and Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand and Glass, and a custom accent. Setup has a "Choose a look" step: swipe through them, turn round app icons on or off, or import a theme `.zip`; all of it can be changed later in Settings > Appearance
 - 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
 - **Custom themes**: import a `.zip` to restyle every screen (colours, shapes, frames, fonts, wallpaper, logo, clock, pause screen, particles). [Make your own](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) with a plain `theme.json` and a folder of pictures; an [example theme](docs/theme-example/aurora) is included
 - 6 clock styles: thin, bold stack, mono, analog, words and HUD (more from a theme)
@@ -95,14 +95,14 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Works with ADW/Nova-style icon packs
 
 **Your data**
-- **Backup and restore** to one readable JSON file (settings, tasks and notes) with the system file picker. You can restore from the welcome screen on a new phone
+- **Backup and restore** everything in one `.zip` with the system file picker: settings, tasks, notes, your background picture, imported font and imported themes. Restore from the welcome screen after reinstalling or on a new phone, and Steadfast lists the Android permissions to switch back on. Older `.json` backups still restore
 - **Accessible**: labelled controls for TalkBack, custom actions where gestures are used, and layouts that scale with large system text
 
 ## Custom themes
 
 Settings > Appearance > **Import .zip** loads a theme from a file. A theme is a folder with a `theme.json` and optional pictures and fonts, so it is data only and cannot run code. Importing is safe-guarded (no paths outside the theme, size limits, pictures and fonts only) and nothing needs a storage permission.
 
-Read the [theme guide](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) for every option, then zip [`docs/theme-example/aurora`](docs/theme-example/aurora) as a starting point. Themes are not included in backups; re-import the zip on a new phone. Only share a theme if you have the right to every picture and font in it.
+Read the [theme guide](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) for every option, then zip [`docs/theme-example/aurora`](docs/theme-example/aurora) as a starting point. Imported themes are included in backups. Only share a theme if you have the right to every picture and font in it.
 
 ## Install
 

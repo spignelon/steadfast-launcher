@@ -124,15 +124,20 @@ object Palettes {
 
 val LocalPalette = staticCompositionLocalOf { Palettes.Ocean }
 
+/** The colours a built-in preset has on this phone: Material You takes them from the phone's wallpaper (Android 12+). */
+@Composable
+fun previewPalette(preset: ThemePreset): Palette {
+    if (preset != ThemePreset.MATERIAL_YOU || Build.VERSION.SDK_INT < 31) return Palettes.of(preset)
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val s = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return Palette(s.surface, s.surfaceContainerLowest, s.surfaceContainerHigh, s.onSurface, s.onSurfaceVariant, s.primary, s.onPrimary, dark)
+}
+
 @Composable
 fun resolvePalette(theme: ThemeSettings, custom: ThemeSpec? = null): Palette {
-    val context = LocalContext.current
-    val systemDark = isSystemInDarkTheme()
     var p = if (custom != null) paletteOf(custom)
-    else if (theme.preset == ThemePreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= 31) {
-        val s = if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        Palette(s.surface, s.surfaceContainerLowest, s.surfaceContainerHigh, s.onSurface, s.onSurfaceVariant, s.primary, s.onPrimary, systemDark)
-    } else Palettes.of(theme.preset)
+    else previewPalette(theme.preset)
     theme.accentOverride?.let { p = p.withAccent(Color(it.toInt())) }
     // A light theme over a photo or wallpaper would put dark text on a dimmed picture, so read as light-on-dark there.
     if (custom == null && !p.dark && (theme.background == app.steadfast.launcher.model.Background.WALLPAPER || theme.background == app.steadfast.launcher.model.Background.IMAGE)) {

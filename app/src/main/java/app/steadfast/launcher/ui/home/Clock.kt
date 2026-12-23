@@ -23,6 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -120,6 +123,22 @@ private fun AnalogClock(hour: Int, minute: Int, second: Int, showSeconds: Boolea
     }
 }
 
+/**
+ * Keeps the time on one line on any screen: it is measured at its natural width and, only when that is wider than the
+ * space available (narrow phone, large system font, a theme's big clock), drawn scaled down to fit.
+ */
+internal fun Modifier.shrinkToFit(): Modifier = layout { measurable, constraints ->
+    val content = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+    val scale = if (content.width > constraints.maxWidth) constraints.maxWidth / content.width.toFloat() else 1f
+    layout((content.width * scale).toInt(), (content.height * scale).toInt()) {
+        content.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
+    }
+}
+
 private fun HAlign.horizontal(): Alignment.Horizontal = when (this) {
     HAlign.START -> Alignment.Start
     HAlign.CENTER -> Alignment.CenterHorizontally
@@ -177,11 +196,11 @@ fun ClockHeader(
             horizontalAlignment = align.horizontal(),
         ) {
             when (style) {
-                ClockStyle.THIN, ClockStyle.THEME -> Row(verticalAlignment = Alignment.Bottom) {
+                ClockStyle.THIN, ClockStyle.THEME -> Row(Modifier.shrinkToFit(), verticalAlignment = Alignment.Bottom) {
                     Text(
                         "$hNoPad:$mm" + if (home.showSeconds) ":$ss" else "",
                         color = timeColor, fontSize = if (bigSize > 0) bigSize.sp else if (home.showSeconds) 64.sp else 88.sp, fontFamily = font, style = textStyle,
-                        fontWeight = FontWeight.ExtraLight, letterSpacing = (-2).sp, maxLines = 1,
+                        fontWeight = FontWeight.ExtraLight, letterSpacing = (-2).sp, maxLines = 1, softWrap = false,
                     )
                     if (ampm.isNotEmpty()) Text(ampm, color = p.textDim, fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
                 }
@@ -209,7 +228,8 @@ fun ClockHeader(
                     label = if (themed) spec!!.clock.label else null, glitch = themed && spec!!.clock.glitch, size = bigSize,
                 )
                 ClockStyle.MONO -> Text(
-                    "$hNoPad:$mm" + (if (home.showSeconds) ":$ss" else "") + (if (ampm.isNotEmpty()) " $ampm" else ""),
+                    modifier = Modifier.shrinkToFit(), softWrap = false,
+                    text = "$hNoPad:$mm" + (if (home.showSeconds) ":$ss" else "") + (if (ampm.isNotEmpty()) " $ampm" else ""),
                     color = timeColor, fontSize = if (bigSize > 0) bigSize.sp else 52.sp, fontFamily = font ?: FontFamily.Monospace, fontWeight = FontWeight.Light, maxLines = 1, style = textStyle,
                 )
             }
@@ -252,7 +272,7 @@ private fun HudClock(
     }
     Column(horizontalAlignment = align.horizontal()) {
         Text(label ?: "/// TIME_", color = accent, fontFamily = font, fontSize = 13.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.shrinkToFit(), verticalAlignment = Alignment.Bottom) {
             EffectText(
                 time, color, if (size > 0) size.sp else 104.sp, effect = if (glitch) TitleEffect.GLITCH else TitleEffect.NONE,
                 fontWeight = FontWeight.Bold, fontFamily = font, letterSpacing = (-1).sp, glow = glow, jitter = jitter.value,
