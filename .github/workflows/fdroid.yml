@@ -23,4 +23,4 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           [ -n "$GH_TOKEN" ] || { echo "::error::FDROID_DISPATCH_TOKEN is not set"; exit 1; }
-          gh workflow run publish.yml -R spignelon/fdroid-repo -f tag="$TAG"
+          gh workflow run publish.yml -R spignelon/fdroid-repo --ref main -f tag="$TAG"
