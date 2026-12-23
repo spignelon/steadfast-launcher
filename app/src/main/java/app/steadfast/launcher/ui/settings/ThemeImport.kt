@@ -46,6 +46,7 @@ import app.steadfast.launcher.ui.components.pressable
 import app.steadfast.launcher.ui.theme.LocalLook
 import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.Palettes
+import app.steadfast.launcher.ui.theme.previewPalette
 import app.steadfast.launcher.ui.theme.paletteOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,7 +69,7 @@ fun ThemeSection(vm: AppViewModel, s: Settings, onPickCustom: (ThemeSpec) -> Uni
     SectionLabel("Theme")
     FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ThemePreset.entries.forEach { preset ->
-            val pal = if (preset == ThemePreset.MATERIAL_YOU) Palettes.MonoBlack else Palettes.of(preset)
+            val pal = previewPalette(preset)
             val swatch = androidx.compose.ui.graphics.lerp(pal.bg, pal.bgEnd, 0.7f)
             val on = t.customTheme == null && t.preset == preset
             ThemeTile(Palettes.names[preset] ?: "", on, swatch.takeIf { !pal.glass } ?: Color(0xFF3A4A66), pal.accent, pal.text, null) {

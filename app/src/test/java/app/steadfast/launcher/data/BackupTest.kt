@@ -227,10 +227,10 @@ class BackupTest {
     }
 
     @Test fun aThemeFromTheFutureFallsBackInsteadOfBreakingTheBackup() {
-        val text = BackupCodec.encode(Backup()).replace("\"preset\": \"OCEAN\"", "\"preset\": \"FROM_THE_FUTURE\"")
+        val text = BackupCodec.encode(Backup()).replace("\"preset\": \"MATERIAL_YOU\"", "\"preset\": \"FROM_THE_FUTURE\"")
         val r = BackupCodec.decode(text)
         assertTrue(r is BackupResult.Ok)
-        assertEquals(app.steadfast.launcher.model.ThemePreset.OCEAN, (r as BackupResult.Ok).backup.settings.theme.preset)
+        assertEquals(app.steadfast.launcher.model.ThemePreset.MATERIAL_YOU, (r as BackupResult.Ok).backup.settings.theme.preset)
     }
 
     @Test fun settingsSavedByAVersionWithAnAppLimitStillLoad() {

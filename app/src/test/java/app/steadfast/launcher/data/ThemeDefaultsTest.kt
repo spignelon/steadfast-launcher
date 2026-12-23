@@ -24,8 +24,9 @@ class ThemeDefaultsTest {
     private val lively = listOf(ThemePreset.OCEAN, ThemePreset.INDIGO, ThemePreset.CYAN_NIGHT, ThemePreset.AURORA, ThemePreset.EMBER, ThemePreset.NEON_ROSE)
     private val minimal = listOf(ThemePreset.MONO_BLACK, ThemePreset.GRAPHITE, ThemePreset.INK_SAGE, ThemePreset.PAPER_WHITE, ThemePreset.FOG, ThemePreset.BONE)
 
-    @Test fun aFreshInstallStartsOnOcean() {
-        assertEquals(ThemePreset.OCEAN, Settings().theme.preset)
+    @Test fun aFreshInstallStartsOnMaterialYouWithOceanAsItsFallback() {
+        assertEquals(ThemePreset.MATERIAL_YOU, Settings().theme.preset)
+        assertEquals(ThemePreset.MATERIAL_YOU, ThemePreset.entries.first())
         assertEquals(Palettes.Ocean, Palettes.of(Settings().theme.preset))
     }
 
@@ -35,7 +36,7 @@ class ThemeDefaultsTest {
         assertTrue(saved.contains("\"MIDNIGHT\""))
         assertEquals(ThemePreset.MIDNIGHT, AppJson.decodeFromString<Settings>(saved).theme.preset)
         // and so does the default, so it is written for the next start
-        assertTrue(AppJson.encodeToString(Settings()).contains("\"OCEAN\""))
+        assertTrue(AppJson.encodeToString(Settings()).contains("\"MATERIAL_YOU\""))
     }
 
     @Test fun everyPresetHasANameAndAPalette() {
@@ -44,7 +45,7 @@ class ThemeDefaultsTest {
     }
 
     @Test fun theLivelyThemesComeFirstAndMinimalOnesFollow() {
-        assertEquals(lively + minimal, ThemePreset.entries.take(lively.size + minimal.size))
+        assertEquals(lively + minimal, ThemePreset.entries.drop(1).take(lively.size + minimal.size))
     }
 
     @Test fun theLivelyThemesHaveAClearAccentAndATintedBackground() {
