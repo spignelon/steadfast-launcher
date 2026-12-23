@@ -74,11 +74,12 @@ fun BedtimePage(vm: AppViewModel, s: Settings) {
         PageScaffold("Bedtime", onBack = { vm.pop() }) {
             Note("From the time you choose, only the phone, messages, contacts, the clock and up to two apps of your choice can be opened, until the morning. Everything else is closed, so a late night can't turn into hours of scrolling.")
             SectionLabel("Status")
-            AccessStatus(enabled) { info = true }
+            AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
             ToggleRow("Bedtime lock", if (b.enabled) "On · ${ProfileSchedules.describe(b.schedule)}" else "Off", b.enabled) { on ->
                 apply { it.copy(enabled = on) }
                 if (on && !enabled) info = true
             }
+            if (b.enabled) KeepElsewhereRow(vm, s)
             if (note != null) Text(note, color = p.accent, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
 
             SectionLabel("When")
@@ -98,7 +99,7 @@ fun BedtimePage(vm: AppViewModel, s: Settings) {
             SectionLabel("Good to know")
             Note("There is no way to end bedtime early, not even from Steadfast. Settings is closed during bedtime too.")
             Note("From an hour before bedtime until it ends you can only make it stricter: more days, an earlier start, a later end or fewer apps.")
-            Note("It closes apps with the Accessibility permission, and only when Steadfast is your home app. Without that permission only Steadfast's home screen changes.")
+            Note("It closes apps with the Accessibility permission. Without that permission only Steadfast's home screen changes.")
         }
 
         SheetHost(picking, { picking = false }) {

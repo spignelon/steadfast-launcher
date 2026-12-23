@@ -75,7 +75,8 @@ fun LimitsPage(vm: AppViewModel, s: Settings) {
             Note("Pick an app and a time. Once you have used the app that long in a day, it closes, and it closes again every time you open it, until the next day starts.")
             Note("A stricter limit is instant. A longer one, or removing a limit, only takes effect after $waitText, so a limit that is used up can't be lifted the same day.")
             SectionLabel("Status")
-            AccessStatus(enabled) { info = true }
+            AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
+            if (g.limits.isNotEmpty()) KeepElsewhereRow(vm, s)
 
             if (g.limits.isNotEmpty()) {
                 SectionLabel("Your limits")
@@ -150,7 +151,7 @@ fun LimitsPage(vm: AppViewModel, s: Settings) {
 
             SectionLabel("Good to know")
             Note("The day starts at the time you chose under Floating timer > A new day starts at. Time is counted while the app is in front and the screen is on.")
-            Note("It works with the Accessibility permission and only while Steadfast is your home app, like the app guard. Switching the permission off in Android's settings stops it; Steadfast says so here.")
+            Note("It works with the Accessibility permission, like the app guard. Switching the permission off in Android's settings stops it; Steadfast says so here.")
             Note("Steadfast, Settings, the phone and calls, your keyboard and file pickers can't be limited.")
         }
         AccessDisclosureSheet(info) { info = false }
