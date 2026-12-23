@@ -41,6 +41,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.steadfast.launcher.AppViewModel
 import app.steadfast.launcher.Route
+import app.steadfast.launcher.data.HomeRulePolicy
+import app.steadfast.launcher.data.LimitPolicy
+import app.steadfast.launcher.model.GuardRule
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import app.steadfast.launcher.guard.DayWindow
 import app.steadfast.launcher.guard.GuardAccess
 import app.steadfast.launcher.guard.UsageDay
@@ -107,40 +112,71 @@ internal fun Note(text: String) {
 
 /** Whether the guard can work now, in words. */
 @Composable
-internal fun AccessStatus(enabled: Boolean, onFix: () -> Unit) {
+internal fun AccessStatus(enabled: Boolean, keepElsewhere: Boolean, onFix: () -> Unit) {
     val default = rememberDefaultLauncher()
     SettingRow(
         "Accessibility permission",
         if (enabled) "On" else "Off. Tap to turn it on",
         onClick = if (enabled) null else onFix,
     )
-    if (!default.isDefault) SettingRow("Default launcher", "Not set. Closing apps only works when Steadfast is your home app. Tap to choose it", onClick = default.request)
+    if (!default.isDefault) SettingRow(
+        "Default launcher",
+        if (keepElsewhere) "Not set. Your rules still apply. Tap to choose Steadfast" else "Not set. Closing apps only works when Steadfast is your home app. Tap to choose it",
+        onClick = default.request,
+    )
+}
+
+/** The "keep these rules in other launchers" switch, shown under each set of rules. */
+@Composable
+internal fun KeepElsewhereRow(vm: AppViewModel, s: Settings) {
+    val g = HomeRulePolicy.effective(s, java.time.LocalDateTime.now()) { vm.now() }.guard
+    ToggleRow(
+        "Keep these rules in other launchers",
+        if (g.keepElsewhere) "On: switching the home app doesn't lift them" else "Off: they stop when Steadfast isn't your home app",
+        g.keepElsewhere,
+    ) { on -> vm.setGuardRule(GuardRule.KEEP_ELSEWHERE, on) }
+    PendingOffRow(vm, g, GuardRule.KEEP_ELSEWHERE)
+}
+
+/** A waiting request to switch something off, with its countdown. */
+@Composable
+private fun PendingOffRow(vm: AppViewModel, g: GuardSettings, rule: GuardRule) {
+    val pending = HomeRulePolicy.pendingFor(g, rule) ?: return
+    var left by remember(pending) { mutableStateOf(HomeRulePolicy.remainingMs(pending, vm.now())) }
+    LaunchedEffect(pending) { while (true) { delay(1000); left = HomeRulePolicy.remainingMs(pending, vm.now()) } }
+    SettingRow(
+        if (left > 0) "Turns off in ${formatDuration(left)}" else "Turns off after bedtime",
+        "Tap to cancel and keep it on",
+        onClick = { vm.cancelGuardOff(rule) },
+    )
 }
 
 @Composable
 fun GuardPage(vm: AppViewModel, s: Settings) {
     val enabled = rememberGuardEnabled()
     var info by remember { mutableStateOf(false) }
-    val g = s.guard
+    val g = HomeRulePolicy.effective(s, java.time.LocalDateTime.now()) { vm.now() }.guard
     Box {
         PageScaffold("App guard", onBack = { vm.pop() }) {
             Note("Closes any app that isn't one of yours the moment it opens, wherever it was opened from: the Play Store, Gemini, a notification or the recent apps.")
             SectionLabel("Status")
-            AccessStatus(enabled) { info = true }
+            AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
             SectionLabel("Rules")
             ToggleRow("Close apps I didn't choose", "Your home apps, clock, calendar and weather apps are always allowed", g.closeOthers) { on ->
-                vm.updateGuard { it.copy(closeOthers = on) }
+                vm.setGuardRule(GuardRule.CLOSE_OTHERS, on)
                 if (on && !enabled) info = true
             }
+            PendingOffRow(vm, g, GuardRule.CLOSE_OTHERS)
             ToggleRow(
                 "Allow links and sign-ins",
                 if (g.allowHandoffs) "On: one of your apps may open a sign-in or payment page of another app" else "Off: a screen of another app opened from one of yours is closed too",
                 g.allowHandoffs,
             ) { on -> vm.updateGuard { it.copy(allowHandoffs = on) } }
+            KeepElsewhereRow(vm, s)
             SectionLabel("Never closed")
             Note("Steadfast, Settings, the phone and calls, your keyboard, file pickers, and anything you open from Steadfast itself (such as the camera or a web app shortcut).")
             Note("A web app shortcut from a browser runs inside that browser, so it only opens from Steadfast. Coming back to it from the recent apps closes it.")
-            Note("Turning this off, or switching Steadfast off in Accessibility settings, stops it at once.")
+            Note("Turning it off takes the same wait as your daily limits (${LimitPolicy.waitLabel(g.limitWaitHours)}). Switching Steadfast off in Accessibility settings stops it at once.")
         }
         AccessDisclosureSheet(info) { info = false }
     }
@@ -163,7 +199,7 @@ fun TimerPage(vm: AppViewModel, s: Settings) {
         PageScaffold("Floating timer", onBack = { vm.pop() }) {
             Note("A small clock that floats over the apps you pick and counts how long you have used that app today. Drag it anywhere.")
             SectionLabel("Status")
-            AccessStatus(enabled) { info = true }
+            AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
             ToggleRow("Show the timer", if (g.timer) "On" else "Off", g.timer) { on ->
                 vm.updateGuard { it.copy(timer = on) }
                 if (on && !enabled) info = true
@@ -229,6 +265,7 @@ fun StayOnTrackOptions(
     ToggleRow("Close apps I didn't choose", "Stops the Play Store, Gemini or a link from opening anything else", guard.closeOthers) { on -> onChange { it.copy(closeOthers = on) } }
     ToggleRow("Show a usage timer", "A small floating clock on your apps, counting today's time", guard.timer) { on -> onChange { it.copy(timer = on) } }
     if (onBedtime != null) ToggleRow("Bedtime lock", "Midnight to 7:00 am: only the phone, messages, contacts and clock", bedtime, onBedtime)
+    if (guard.closeOthers || bedtime) ToggleRow("Keep these rules in other launchers", "Switching the home app doesn't lift them", guard.keepElsewhere) { on -> onChange { it.copy(keepElsewhere = on) } }
     Spacer(Modifier.height(10.dp))
     if ((guard.any || bedtime) && !enabled) PillButton("Allow in Accessibility", onAllow)
     else if (guard.any || bedtime) Text("Accessibility is on", color = p.accent, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))

@@ -22,6 +22,7 @@ import android.widget.Toast
 import app.steadfast.launcher.SteadfastApp
 import app.steadfast.launcher.data.BedtimePolicy
 import app.steadfast.launcher.data.Clocks
+import app.steadfast.launcher.data.HomeRulePolicy
 import app.steadfast.launcher.data.LimitPolicy
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.model.Settings
@@ -108,6 +109,9 @@ class GuardService : AccessibilityService() {
                 settings = s
                 chosen = GuardPolicy.chosen(s)
                 // A request to loosen a limit whose wait is over takes effect (and is saved) here even when Steadfast isn't open.
+                if (s.guard.pendingOff.isNotEmpty() && HomeRulePolicy.effective(s, java.time.LocalDateTime.now()) { Clocks.stamp(this@GuardService) } !== s) {
+                    scope.launch { app.settings.update { cur -> HomeRulePolicy.effective(cur, java.time.LocalDateTime.now()) { Clocks.stamp(this@GuardService) } } }
+                }
                 if (s.guard.pendingLimits.isNotEmpty() && LimitPolicy.apply(s.guard, Clocks.stamp(this@GuardService)) !== s.guard) {
                     scope.launch { app.settings.update { cur -> cur.copy(guard = LimitPolicy.apply(cur.guard, Clocks.stamp(this@GuardService))) } }
                 }
@@ -188,6 +192,12 @@ class GuardService : AccessibilityService() {
         }
     }
 
+    /** The settings in force now. */
+    private fun current(): Settings? = settings?.let { HomeRulePolicy.effective(it, java.time.LocalDateTime.now()) { Clocks.stamp(this) } }
+
+    /** Apps are closed with Steadfast as the home app, or with another one unless the user has switched that off. */
+    private fun mayEnforce(s: Settings) = s.guard.keepElsewhere || steadfastIsHome()
+
     /** True when Steadfast is the home app: closing something sends the user home, so only then is it safe to do. */
     private fun steadfastIsHome(): Boolean {
         val now = SystemClock.uptimeMillis()
@@ -206,7 +216,7 @@ class GuardService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) { onContentChanged(event); return }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val s = settings ?: return
+        val s = current() ?: return
         if (!s.onboarded || !(s.guard.any || s.bedtime.enabled || s.safeWeb.enabled)) return
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString()
@@ -226,9 +236,9 @@ class GuardService : AccessibilityService() {
         memory = GuardPolicy.after(withPass, pkg, verdict)
         if (debuggable) android.util.Log.d("SteadfastGuard", "$pkg/$cls activity=${isActivity(pkg, cls)} -> $verdict home=${steadfastIsHome()} chosen=${pkg in chosen}")
 
-        val closing = verdict == Verdict.BLOCK && (s.guard.closeOthers || lock) && steadfastIsHome()
+        val closing = verdict == Verdict.BLOCK && (s.guard.closeOthers || lock) && mayEnforce(s)
         // A daily limit that is used up closes the app whoever let it in (your own app, a hand-off, something Steadfast just started).
-        val limitHit = !closing && verdict != Verdict.SKIP && verdict != Verdict.SYSTEM && s.guard.limits.isNotEmpty() && steadfastIsHome() && overLimit(s, pkg)
+        val limitHit = !closing && verdict != Verdict.SKIP && verdict != Verdict.SYSTEM && s.guard.limits.isNotEmpty() && mayEnforce(s) && overLimit(s, pkg)
         if (verdict != Verdict.SKIP) setTimed(if (limitHit) null else GuardPolicy.timedApp(verdict, pkg, closing, s.guard.timerPkgs, world, packageName))
         if (closing) close(pkg, bedtime)
         else if (limitHit) closeForLimit(pkg)
@@ -248,11 +258,11 @@ class GuardService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == memory.frontPkg && memory.frontAllowed) return
         if (pkg !in world.launchable) return // system UI, keyboards, services: the vast majority of these events
-        val s = settings ?: return
+        val s = current() ?: return
         if (!s.onboarded) return
         val now = SystemClock.uptimeMillis()
         // An app whose daily limit is used up that comes back without a window event (from the recent apps) is closed again.
-        if (s.guard.limits.isNotEmpty() && pkg !in world.neverBlock && closeLog.mayCloseAgain(pkg, now) && steadfastIsHome() && overLimit(s, pkg)) {
+        if (s.guard.limits.isNotEmpty() && pkg !in world.neverBlock && closeLog.mayCloseAgain(pkg, now) && mayEnforce(s) && overLimit(s, pkg)) {
             memory = memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = false)
             setTimed(null)
             closeForLimit(pkg)
@@ -269,7 +279,7 @@ class GuardService : AccessibilityService() {
         // An app we closed a moment ago is still tearing its window down; and one that keeps coming back (a picture-in-picture
         // video, an overlay) is left alone for a while instead of throwing the user home every few seconds.
         if (!closeLog.mayCloseAgain(pkg, now)) return
-        if (!steadfastIsHome()) return
+        if (!mayEnforce(s)) return
         if (debuggable) android.util.Log.d("SteadfastGuard", "$pkg content-changed without a window event -> BLOCK")
         memory = memory.copy(frontPkg = pkg, frontChosen = false, frontAllowed = false)
         setTimed(null)
@@ -281,9 +291,9 @@ class GuardService : AccessibilityService() {
      * front and closes it if it isn't allowed. Called when the window opens, on the clock and when the screen comes on.
      */
     private fun checkFront() {
-        val s = settings ?: return
+        val s = current() ?: return
         val bedtime = s.bedtime.enabled && bedtimeActive(s)
-        if (!s.onboarded || !(bedtime || safeWebDown) || !steadfastIsHome()) return
+        if (!s.onboarded || !(bedtime || safeWebDown) || !mayEnforce(s)) return
         val pkg = memory.frontPkg ?: return
         val rules = currentRules(s)
         val w = world.copy(neverBlock = rules.neverBlock)
@@ -307,7 +317,7 @@ class GuardService : AccessibilityService() {
      */
     private fun scheduleBedtimeChecks() {
         main.removeCallbacks(bedtimeCheck)
-        val s = settings ?: return
+        val s = current() ?: return
         if (!s.onboarded || !(s.bedtime.enabled || safeWebDown)) return
         val active = bedtimeActive(s) || safeWebDown
         val interactive = getSystemService(PowerManager::class.java)?.isInteractive == true
@@ -378,16 +388,16 @@ class GuardService : AccessibilityService() {
 
     /** The app in front has used up its daily limit while it was open: close it. */
     private fun enforceLimitOfFront() {
-        val s = settings ?: return
+        val s = current() ?: return
         val pkg = timedPkg ?: return
-        if (s.guard.limits.isEmpty() || !steadfastIsHome() || !overLimit(s, pkg)) return
+        if (s.guard.limits.isEmpty() || !mayEnforce(s) || !overLimit(s, pkg)) return
         setTimed(null)
         closeForLimit(pkg)
     }
 
     /** True when the app being timed has a daily limit, so it has to be looked at every second as well as counted. */
     private fun frontHasLimit(): Boolean {
-        val s = settings ?: return false
+        val s = current() ?: return false
         val pkg = timedPkg ?: return false
         return s.guard.limits.any { it.pkg == pkg }
     }

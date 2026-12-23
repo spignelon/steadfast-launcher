@@ -28,6 +28,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.data.BedtimePolicy
+import app.steadfast.launcher.data.HomeRulePolicy
+import app.steadfast.launcher.model.GuardRule
 import app.steadfast.launcher.model.BedtimeSettings
 import app.steadfast.launcher.data.SafeWebPolicy
 import app.steadfast.launcher.model.SafeWebChange
@@ -553,7 +555,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         container.usage.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.steadfast.launcher.guard.UsageDay())
 
     fun updateGuard(f: (app.steadfast.launcher.model.GuardSettings) -> app.steadfast.launcher.model.GuardSettings) =
-        update { it.copy(guard = f(it.guard)) }
+        update { HomeRulePolicy.rearm(it, it.copy(guard = f(it.guard))) }
+
+    /** Switching on is instant. Switching off waits while something is being enforced (see HomeRulePolicy). */
+    fun setGuardRule(rule: GuardRule, on: Boolean) {
+        val cur = settings.value ?: return
+        if (on) { update { HomeRulePolicy.rearm(it, it.copy(guard = HomeRulePolicy.turnOn(it.guard, rule))) }; return }
+        val t = java.time.LocalDateTime.now()
+        val enforced = app.steadfast.launcher.guard.GuardAccess.isEnabled(getApplication()) && HomeRulePolicy.hasRules(cur)
+        if (enforced && BedtimePolicy.isFrozen(cur.bedtime, t)) { toast(BedtimePolicy.refusal(cur.bedtime, t)); return }
+        val stamp = now()
+        update { s -> s.copy(guard = HomeRulePolicy.turnOff(s.guard, rule, enforced, stamp)) }
+    }
+
+    fun cancelGuardOff(rule: GuardRule) = update { s -> s.copy(guard = HomeRulePolicy.cancel(s.guard, rule)) }
 
     /**
      * Changes the bedtime lock if the rules allow it right now (nothing while it is on, only stricter changes from an hour
@@ -566,7 +581,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (!BedtimePolicy.canChange(cur.bedtime, new, t)) { toast(BedtimePolicy.refusal(cur.bedtime, t)); return false }
         update { s ->
             val n = BedtimePolicy.clean(f(s.bedtime))
-            if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now())) s.copy(bedtime = n) else s
+            if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now())) HomeRulePolicy.rearm(s, s.copy(bedtime = n)) else s
         }
         return true
     }
@@ -619,7 +634,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** A new or lower limit applies now; a higher one waits (see LimitPolicy). */
     fun setLimit(pkg: String, minutes: Int) {
         val t = now(); val id = UUID.randomUUID().toString()
-        update { s -> s.copy(guard = app.steadfast.launcher.data.LimitPolicy.set(s.guard, pkg, minutes, t, id)) }
+        update { s -> HomeRulePolicy.rearm(s, s.copy(guard = app.steadfast.launcher.data.LimitPolicy.set(s.guard, pkg, minutes, t, id))) }
     }
 
     /** Asks for the limit to go away after the wait. */
@@ -634,7 +649,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Puts requests whose wait is over into effect. Writes only when something was due. */
     fun tickLimits() {
-        val cur = settings.value?.guard ?: return
+        val all = settings.value ?: return
+        if (all.guard.pendingOff.isNotEmpty() && HomeRulePolicy.effective(all, java.time.LocalDateTime.now()) { now() } !== all)
+            update { HomeRulePolicy.effective(it, java.time.LocalDateTime.now()) { now() } }
+        val cur = all.guard
         if (cur.pendingLimits.isEmpty()) return
         val t = now()
         if (app.steadfast.launcher.data.LimitPolicy.apply(cur, t) === cur) return

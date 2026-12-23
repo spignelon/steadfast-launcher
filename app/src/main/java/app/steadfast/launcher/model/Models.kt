@@ -174,12 +174,23 @@ data class GuardSettings(
     val pendingLimits: List<PendingLimit> = emptyList(),
     /** How long a request to loosen a limit waits: 24 hours at least, longer in whole days. See LimitPolicy. */
     val limitWaitHours: Int = 24,
+    /** Keep the rules (guard, limits, bedtime) working when another launcher is the home app. See HomeRulePolicy. */
+    val keepElsewhere: Boolean = true,
+    /** Requests to switch a rule off, each waiting before it takes effect. */
+    val pendingOff: List<PendingOff> = emptyList(),
 ) {
     /** True when the accessibility service has anything to do. */
     val any: Boolean get() = closeOthers || timer || limits.isNotEmpty()
 
     companion object { const val DEFAULT_TIMER_COLOR = 0xE61E1E22L }
 }
+
+/** The two switches that only turn off after a wait. */
+enum class GuardRule { KEEP_ELSEWHERE, CLOSE_OTHERS }
+
+/** A request to switch [rule] off. [waitHours] is fixed when it is made. */
+@Serializable
+data class PendingOff(val rule: GuardRule, val requestedAt: Stamp, val waitHours: Int = 24)
 
 /** A daily time limit for one app: [minutes] in front per day (the day starts at [GuardSettings.dayStartMin]). */
 @Serializable
