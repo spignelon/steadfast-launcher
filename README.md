@@ -7,6 +7,7 @@ A minimalist Android launcher built for focus.
 [Website](https://steadfast.ujjawalsaini.com) · [Download](../../releases/latest) · [Wiki](https://github.com/spignelon/steadfast-launcher/wiki) · [Privacy](https://steadfast.ujjawalsaini.com/privacy)
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/spignelon/steadfast-launcher"><img src="docs/badge_obtainium.png" alt="Get it on Obtainium" height="48"></a>
+<a href="#install-from-f-droid"><img src="docs/badge_fdroid.png" alt="Get it on F-Droid" height="71"></a>
 
 Steadfast shows only the apps you choose, puts a **mindful breathing pause** in front of the ones that pull you in, and hides your distractions with a one-tap **focus mode**. Tasks, notes, a timer and Pomodoro live on the home screen, so you rarely need to open anything else. No ads, no trackers, no accounts.
 
