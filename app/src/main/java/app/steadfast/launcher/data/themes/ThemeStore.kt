@@ -49,6 +49,21 @@ object ThemeStore {
         root(context).listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty()
             .mapNotNull { spec(context, it.name) }.sortedBy { it.name.lowercase() }
 
+    /** The folders of all installed themes, for a backup. */
+    fun folders(context: Context): List<File> = list(context).map { dir(context, it.id) }
+
+    /**
+     * Installs a theme folder taken out of a backup, with the pictures the person had swapped in it. It is checked like an
+     * imported zip. Returns false when it isn't a usable theme. Blocking: call from a background thread.
+     */
+    fun restore(context: Context, from: File): Boolean = runCatching {
+        val spec = ThemeZip.validate(from, checkFont = { FontCheck.usable(it) }, checkImage = { imageOk(it) })
+        require(spec.id == from.name)
+        require(File(from, "user").listFiles().orEmpty().all { imageOk(it) })
+        install(context, from, spec.id, keepUserPictures = false)
+        synchronized(this) { specs.remove(spec.id) }
+    }.isSuccess
+
     /** Reads, checks and installs the zip at [uri]. Blocking: call from a background thread. */
     fun import(context: Context, uri: Uri): ThemeSpec {
         val work = File(context.cacheDir, "theme-import-${System.nanoTime()}")
@@ -64,13 +79,13 @@ object ThemeStore {
         }
     }
 
-    private fun install(context: Context, from: File, id: String) {
+    private fun install(context: Context, from: File, id: String, keepUserPictures: Boolean = true) {
         val themes = root(context).also { it.mkdirs() }
         val staging = File(themes, ".new-$id").also { it.deleteRecursively() }
         from.copyRecursively(staging, overwrite = true)
         val target = dir(context, id)
         // A re-import updates the theme but keeps the pictures the person picked themselves.
-        File(target, "user").takeIf { it.isDirectory }?.renameTo(File(staging, "user"))
+        if (keepUserPictures) File(target, "user").takeIf { it.isDirectory }?.renameTo(File(staging, "user"))
         target.deleteRecursively()
         if (!staging.renameTo(target)) {
             staging.deleteRecursively()
@@ -84,7 +99,8 @@ object ThemeStore {
         synchronized(this) { specs.remove(id) }
     }
 
-    private fun imageOk(f: File): Boolean {
+    /** A picture Android can read and that isn't absurdly large. */
+    fun imageOk(f: File): Boolean {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, o)
         return o.outWidth > 0 && o.outHeight > 0 && o.outWidth.toLong() * o.outHeight < 40_000_000L
