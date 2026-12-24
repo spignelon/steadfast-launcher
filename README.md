@@ -65,7 +65,7 @@ Extras that need Android's Accessibility permission, which you switch on yoursel
 
 - **Bedtime lock** closes everything except the phone, messages, contacts and your clock (so an alarm still works), plus up to two apps you choose (a payment app, a cab), from a time you set until morning. Steadfast's home becomes one short list of those apps. Settings is closed too, and there is no way to end it early: from an hour before it starts until it ends you can only make it stricter (more days, an earlier start, a later end, fewer apps). Calls and emergency numbers always work.
 
-The service only learns which app is showing (that a window opened or changed), so it knows which app is in front. It cannot read your screen, your messages or what you type, and nothing leaves your phone. On Android 13 and later, an app installed from a file has to be allowed under "restricted settings" first (App info, three dots); Steadfast explains this when you turn it on. The guard only closes things when Steadfast is your home app.
+The service only learns which app is showing (that a window opened or changed), so it knows which app is in front. It cannot read your screen, your messages or what you type, and nothing leaves your phone. On Android 13 and later, an app installed from a file has to be allowed under "restricted settings" first (App info, three dots); Steadfast explains this when you turn it on. The rules keep working if you make another launcher your home app: **Keep these rules in other launchers** is on by default and comes back on whenever you switch a rule on. Switching it, or App guard, off takes the same wait as your daily limits (1 day at least); you can cancel while it waits. Switching off the Accessibility permission or uninstalling Steadfast still ends them. (In the nightly builds from 1.4.4-beta.2; the stable release acts only while Steadfast is your home app.)
 
 ## Safe web (optional)
 
@@ -100,7 +100,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Show them as one scrolling page or as swipeable tabs
 
 **Looks**
-- 22 themes: **Ocean** (the default), Indigo, Cyan Night, Aurora, Ember and Neon Rose (deep coloured backgrounds with one bright accent), the minimal set (Mono Black, Graphite, Ink & Sage, Paper White, Fog and Bone) and Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand, Glass and Material You, and a custom accent. Setup has a "Choose a look" step: swipe through them, turn round app icons on or off, or import a theme `.zip`; all of it can be changed later in Settings > Appearance
+- 22 themes: **Material You** (the default: colours from your phone's wallpaper; Ocean's colours below Android 12), Ocean, Indigo, Cyan Night, Aurora, Ember and Neon Rose (deep coloured backgrounds with one bright accent), the minimal set (Mono Black, Graphite, Ink & Sage, Paper White, Fog and Bone) and Midnight AMOLED, Nord, Dracula, Gruvbox, Catppuccin, Rosé Pine, Paper, Sand and Glass, and a custom accent. Setup has a "Choose a look" step: swipe through them, turn round app icons on or off, or import a theme `.zip`; all of it can be changed later in Settings > Appearance
 - 5 bundled fonts (Inter, Space Grotesk, JetBrains Mono, Fraunces, Caveat) or your own TTF/OTF
 - **Custom themes**: import a `.zip` to restyle every screen (colours, shapes, frames, fonts, wallpaper, logo, clock, pause screen, particles). [Make your own](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) with a plain `theme.json` and a folder of pictures; an [example theme](docs/theme-example/aurora) is included
 - 6 clock styles: thin, bold stack, mono, analog, words and HUD (more from a theme)
@@ -108,14 +108,14 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - Works with ADW/Nova-style icon packs
 
 **Your data**
-- **Backup and restore** to one readable JSON file (settings, tasks and notes) with the system file picker. You can restore from the welcome screen on a new phone
+- **Backup and restore** everything in one `.zip` with the system file picker: settings, tasks, notes, your background picture, imported font and imported themes. Restore from the welcome screen after reinstalling or on a new phone, and Steadfast lists the Android permissions to switch back on. Older `.json` backups still restore
 - **Accessible**: labelled controls for TalkBack, custom actions where gestures are used, and layouts that scale with large system text
 
 ## Custom themes
 
 Settings > Appearance > **Import .zip** loads a theme from a file. A theme is a folder with a `theme.json` and optional pictures and fonts, so it is data only and cannot run code. Importing is safe-guarded (no paths outside the theme, size limits, pictures and fonts only) and nothing needs a storage permission.
 
-Read the [theme guide](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) for every option, then zip [`docs/theme-example/aurora`](docs/theme-example/aurora) as a starting point. Themes are not included in backups; re-import the zip on a new phone. Only share a theme if you have the right to every picture and font in it.
+Read the [theme guide](https://github.com/spignelon/steadfast-launcher/wiki/Theme-guide) for every option, then zip [`docs/theme-example/aurora`](docs/theme-example/aurora) as a starting point. Imported themes are included in backups. Only share a theme if you have the right to every picture and font in it.
 
 ## Install
 

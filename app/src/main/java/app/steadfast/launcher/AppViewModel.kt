@@ -28,6 +28,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.data.BedtimePolicy
+import app.steadfast.launcher.data.HomeRulePolicy
+import app.steadfast.launcher.model.GuardRule
 import app.steadfast.launcher.model.BedtimeSettings
 import app.steadfast.launcher.data.SafeWebPolicy
 import app.steadfast.launcher.model.SafeWebChange
@@ -64,8 +66,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.steadfast.launcher.data.BackupArchive
+import app.steadfast.launcher.data.RestoredFiles
+import app.steadfast.launcher.data.themes.FontCheck
+import app.steadfast.launcher.guard.DayWindow
+import app.steadfast.launcher.safeweb.SafeWebController
 
-enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT, SAFE_WEB, LIMITS }
+enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT, SAFE_WEB, LIMITS, SETUP_CHECK }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -548,7 +555,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         container.usage.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.steadfast.launcher.guard.UsageDay())
 
     fun updateGuard(f: (app.steadfast.launcher.model.GuardSettings) -> app.steadfast.launcher.model.GuardSettings) =
-        update { it.copy(guard = f(it.guard)) }
+        update { HomeRulePolicy.rearm(it, it.copy(guard = f(it.guard))) }
+
+    /** Switching on is instant. Switching off waits while something is being enforced (see HomeRulePolicy). */
+    fun setGuardRule(rule: GuardRule, on: Boolean) {
+        val cur = settings.value ?: return
+        if (on) { update { HomeRulePolicy.rearm(it, it.copy(guard = HomeRulePolicy.turnOn(it.guard, rule))) }; return }
+        val t = java.time.LocalDateTime.now()
+        val enforced = app.steadfast.launcher.guard.GuardAccess.isEnabled(getApplication()) && HomeRulePolicy.hasRules(cur)
+        if (enforced && BedtimePolicy.isFrozen(cur.bedtime, t)) { toast(BedtimePolicy.refusal(cur.bedtime, t)); return }
+        val stamp = now()
+        update { s -> s.copy(guard = HomeRulePolicy.turnOff(s.guard, rule, enforced, stamp)) }
+    }
+
+    fun cancelGuardOff(rule: GuardRule) = update { s -> s.copy(guard = HomeRulePolicy.cancel(s.guard, rule)) }
 
     /**
      * Changes the bedtime lock if the rules allow it right now (nothing while it is on, only stricter changes from an hour
@@ -561,7 +581,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (!BedtimePolicy.canChange(cur.bedtime, new, t)) { toast(BedtimePolicy.refusal(cur.bedtime, t)); return false }
         update { s ->
             val n = BedtimePolicy.clean(f(s.bedtime))
-            if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now())) s.copy(bedtime = n) else s
+            if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now())) HomeRulePolicy.rearm(s, s.copy(bedtime = n)) else s
         }
         return true
     }
@@ -614,7 +634,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** A new or lower limit applies now; a higher one waits (see LimitPolicy). */
     fun setLimit(pkg: String, minutes: Int) {
         val t = now(); val id = UUID.randomUUID().toString()
-        update { s -> s.copy(guard = app.steadfast.launcher.data.LimitPolicy.set(s.guard, pkg, minutes, t, id)) }
+        update { s -> HomeRulePolicy.rearm(s, s.copy(guard = app.steadfast.launcher.data.LimitPolicy.set(s.guard, pkg, minutes, t, id))) }
     }
 
     /** Asks for the limit to go away after the wait. */
@@ -629,7 +649,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Puts requests whose wait is over into effect. Writes only when something was due. */
     fun tickLimits() {
-        val cur = settings.value?.guard ?: return
+        val all = settings.value ?: return
+        if (all.guard.pendingOff.isNotEmpty() && HomeRulePolicy.effective(all, java.time.LocalDateTime.now()) { now() } !== all)
+            update { HomeRulePolicy.effective(it, java.time.LocalDateTime.now()) { now() } }
+        val cur = all.guard
         if (cur.pendingLimits.isEmpty()) return
         val t = now()
         if (app.steadfast.launcher.data.LimitPolicy.apply(cur, t) === cur) return
@@ -663,62 +686,155 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     var backupMessage by mutableStateOf<String?>(null)
     var pendingRestore by mutableStateOf<Backup?>(null)
+        private set
+
+    /** What the backup being looked at carries besides its data; null for an old JSON backup. */
+    var restoreFiles by mutableStateOf<BackupArchive.Contents?>(null)
+        private set
+
+    /** True when the backup that was just restored had Safe web's Strict on: a file can't switch that back on. */
+    var restoredHadStrict by mutableStateOf(false)
+        private set
+
+    var backupBusy by mutableStateOf(false)
+        private set
+
+    private fun restoreDir(app: Application) = java.io.File(app.cacheDir, "restore")
 
     fun exportBackup(uri: android.net.Uri) {
         val app = getApplication<Application>()
+        if (backupBusy) return
+        backupBusy = true
+        backupMessage = "Saving\u2026"
         viewModelScope.launch {
-            val text = BackupCodec.encode(
+            val settings = container.settings.data.first()
+            val json = BackupCodec.encode(
                 Backup(
                     exportedAt = System.currentTimeMillis(),
-                    settings = container.settings.data.first(),
+                    settings = settings,
                     tasks = container.tasks.data.first().tasks,
                     notes = container.notes.data.first().notes,
+                    timer = container.timer.data.first(),
+                    usage = container.usage.data.first(),
                 ),
             )
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
+                runCatching {
+                    app.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
+                        BackupArchive.write(
+                            out, json,
+                            image = BackgroundImages.file(app).takeIf { settings.theme.hasImage },
+                            font = Fonts.customFile(app).takeIf { settings.theme.customFontName.isNotEmpty() },
+                            themes = ThemeStore.folders(app),
+                        )
+                    }
+                }.isSuccess
             }
+            backupBusy = false
             backupMessage = if (ok) "Backup saved." else "Couldn't save the backup. Try a different location."
         }
     }
 
     fun readBackup(uri: android.net.Uri) {
         val app = getApplication<Application>()
+        if (backupBusy) return
+        backupBusy = true
+        backupMessage = "Reading\u2026"
         viewModelScope.launch {
+            var files: BackupArchive.Contents? = null
+            var problem = "Couldn't read that file."
             val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    app.contentResolver.openInputStream(uri)!!.use { input ->
-                        val out = java.io.ByteArrayOutputStream()
-                        val buf = ByteArray(16 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            if (out.size() > BackupCodec.MAX_BYTES) return@runCatching null
+                restoreDir(app).deleteRecursively()
+                try {
+                    app.contentResolver.openInputStream(uri)!!.buffered().use { input ->
+                        input.mark(4)
+                        val head = ByteArray(4)
+                        var got = 0
+                        while (got < 4) { val n = input.read(head, got, 4 - got); if (n < 0) break; got += n }
+                        input.reset()
+                        if (BackupArchive.isZip(head.copyOf(got))) {
+                            BackupArchive.read(input, restoreDir(app)).also { files = it }.json
+                        } else {
+                            val out = java.io.ByteArrayOutputStream()
+                            val buf = ByteArray(16 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                if (out.size() > BackupCodec.MAX_BYTES) return@use null
+                            }
+                            out.toString(Charsets.UTF_8.name())
                         }
-                        out.toString(Charsets.UTF_8.name())
                     }
-                }.getOrNull()
+                } catch (e: BackupArchive.Invalid) {
+                    problem = e.message ?: problem
+                    null
+                } catch (_: Exception) {
+                    null
+                }
             }
-            if (text == null) { backupMessage = "Couldn't read that file."; return@launch }
+            backupBusy = false
+            if (text == null) { backupMessage = problem; discardRestore(); return@launch }
             when (val r = BackupCodec.decode(text)) {
-                is BackupResult.Ok -> { backupMessage = null; pendingRestore = r.backup }
-                is BackupResult.Invalid -> backupMessage = r.reason
+                is BackupResult.Ok -> { backupMessage = null; restoreFiles = files; pendingRestore = r.backup }
+                is BackupResult.Invalid -> { backupMessage = r.reason; discardRestore() }
             }
         }
     }
 
-    fun cancelRestore() { pendingRestore = null }
+    fun cancelRestore() {
+        pendingRestore = null
+        discardRestore()
+    }
+
+    private fun discardRestore() {
+        restoreFiles = null
+        val app = getApplication<Application>()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { restoreDir(app).deleteRecursively() }
+    }
 
     fun confirmRestore() {
         val backup = pendingRestore ?: return
+        val files = restoreFiles
+        val app = getApplication<Application>()
         pendingRestore = null
+        backupBusy = true
+        backupMessage = "Restoring\u2026"
         viewModelScope.launch {
+            // Files first: settings must never name a theme, picture or font that isn't there yet.
+            var badThemes = 0
+            var restored = RestoredFiles()
+            if (files != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                badThemes = files.themes.count { !ThemeStore.restore(app, it) }
+                val image = files.image?.takeIf { ThemeStore.imageOk(it) }
+                    ?.let { runCatching { it.copyTo(BackgroundImages.file(app), overwrite = true) }.isSuccess } == true
+                val font = files.font?.takeIf { FontCheck.usable(it) }
+                    ?.let { runCatching { it.copyTo(Fonts.customFile(app), overwrite = true) }.isSuccess } == true
+                restored = RestoredFiles(image, font)
+            }
             val stamp = now()
-            container.settings.update { cur -> BackupCodec.merge(cur, backup.settings, stamp, freshInstall = !cur.onboarded) }
+            var fresh = false
+            val settings = container.settings.update { cur ->
+                fresh = !cur.onboarded
+                BackupCodec.merge(cur, backup.settings, stamp, freshInstall = fresh, restored = restored)
+            }
             container.tasks.update { it.copy(tasks = BackupCodec.mergeTasks(it.tasks, backup.tasks)) }
             container.notes.update { it.copy(notes = BackupCodec.mergeNotes(it.notes, backup.notes)) }
-            backupMessage = "Backup restored."
+            val todayStart = DayWindow.startOf(System.currentTimeMillis(), java.time.ZoneId.systemDefault(), settings.guard.dayStartMin)
+            container.usage.update { BackupCodec.mergeUsage(it, backup.usage, todayStart) }
+            val timer = backup.timer
+            if (fresh && timer != null) {
+                container.timer.update { timer }
+                runCatching { container.timerScheduler.reschedule(timer) }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { container.timerScheduler.handleDue() } }
+            }
+            SafeWebController.ensure(app, settings.safeWeb)
+            restoredHadStrict = backup.settings.safeWeb.strict && !settings.safeWeb.strict
+            discardRestore()
+            backupBusy = false
+            backupMessage = if (badThemes == 0) "Backup restored." else
+                "Backup restored, but $badThemes ${if (badThemes == 1) "theme" else "themes"} couldn't be read."
+            push(Route.SETUP_CHECK)
         }
     }
 

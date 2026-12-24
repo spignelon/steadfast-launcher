@@ -15,13 +15,18 @@ import app.steadfast.launcher.model.Profile
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.model.Stamp
 import app.steadfast.launcher.model.Task
+import app.steadfast.launcher.model.TimerState
+import app.steadfast.launcher.guard.UsageDay
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Everything worth keeping, in one human-readable file. Pictures and imported fonts are not included. */
+/**
+ * Everything worth keeping. It is written as `backup.json` inside a .zip that also holds the background picture, the imported
+ * font and the imported themes (see [BackupArchive]). Versions up to 2 were this JSON on its own, and still restore.
+ */
 @Serializable
 data class Backup(
     val format: String = FORMAT,
@@ -30,12 +35,18 @@ data class Backup(
     val settings: Settings = Settings(),
     val tasks: List<Task> = emptyList(),
     val notes: List<Note> = emptyList(),
+    val timer: TimerState? = null,
+    /** App time counted today, so that reinstalling doesn't hand a used-up daily limit back. */
+    val usage: UsageDay? = null,
 ) {
     companion object {
         const val FORMAT = "steadfast-backup"
-        const val VERSION = 2
+        const val VERSION = 3
     }
 }
+
+/** Which of the files a backup carried have been put back in place on this device. */
+data class RestoredFiles(val image: Boolean = false, val font: Boolean = false)
 
 sealed interface BackupResult {
     data class Ok(val backup: Backup) : BackupResult
@@ -48,6 +59,7 @@ object BackupCodec {
     const val MAX_PROFILES = 6
     const val MAX_TIMER_APPS = 500
     const val MAX_APPS = 500
+    private const val MAX_DAY_MS = 26L * 60 * 60 * 1000
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
 
@@ -85,12 +97,12 @@ object BackupCodec {
             addWaitHours = CoolingOffPolicy.cleanWaitHours(s.addWaitHours),
             scheduleApplied = null, // let the schedule decide afresh on this device
             home = s.home.copy(listSizeSp = s.home.listSizeSp.coerceIn(12, 60), listSpacingDp = s.home.listSpacingDp.coerceIn(0, 40)),
-            guard = LimitPolicy.clean(s.guard.copy(
+            guard = HomeRulePolicy.clean(LimitPolicy.clean(s.guard.copy(
                 dayStartMin = s.guard.dayStartMin.coerceIn(0, 24 * 60 - 1),
                 timerX = s.guard.timerX.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
                 timerY = s.guard.timerY.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.25f,
                 timerPkgs = s.guard.timerPkgs.take(MAX_TIMER_APPS).toSet(),
-            )),
+            ))),
             bedtime = BedtimePolicy.clean(s.bedtime),
             safeWeb = SafeWebPolicy.clean(s.safeWeb),
         )
@@ -103,13 +115,14 @@ object BackupCodec {
      * because stamps from another phone mean nothing here. Otherwise a restore can only take access away or keep it:
      * the wait for new apps can't get shorter, and any app the backup would newly put on home or behind a
      * shortcut or gesture becomes a request that has to wait the full delay. So a restore is never a way around it.
-     * Files for pictures and fonts live on this device, so those choices stay as they are here.
+     * The background picture and imported font are files: they count as present when [restored] says the backup's copy
+     * was put in place, and otherwise stay as they are on this device.
      */
-    fun merge(current: Settings, backup: Settings, now: Stamp, freshInstall: Boolean): Settings {
+    fun merge(current: Settings, backup: Settings, now: Stamp, freshInstall: Boolean, restored: RestoredFiles = RestoredFiles()): Settings {
         val clean = sanitize(SettingsMigration.migrate(backup))
         val theme = clean.theme.copy(
-            hasImage = current.theme.hasImage,
-            customFontName = current.theme.customFontName,
+            hasImage = restored.image || current.theme.hasImage,
+            customFontName = if (restored.font) clean.theme.customFontName.ifEmpty { "Your font" } else current.theme.customFontName,
             assetRev = current.theme.assetRev + 1,
         ).let {
             it.copy(
@@ -121,7 +134,7 @@ object BackupCodec {
             return clean.copy(
                 onboarded = true, theme = theme,
                 pending = clean.pending.map { it.copy(requestedAt = now, notified = false) },
-                guard = LimitPolicy.restart(clean.guard, now),
+                guard = HomeRulePolicy.restart(LimitPolicy.restart(clean.guard, now), now),
                 // Safe web comes back as it was, waits start again from now, and Strict is the device's own state, not a file's.
                 safeWeb = clean.safeWeb.copy(strict = false, pending = clean.safeWeb.pending.map { it.copy(requestedAt = now) }),
             )
@@ -179,12 +192,11 @@ object BackupCodec {
         }
         // The guard can only get stricter through a restore: it can be switched on, never off, and hand-offs can't be switched on.
         val limits = LimitPolicy.merge(current.guard, clean.guard)
-        val guard = clean.guard.copy(
-            closeOthers = current.guard.closeOthers || clean.guard.closeOthers,
+        val guard = HomeRulePolicy.merge(current.guard, clean.guard, clean.guard.copy(
             allowHandoffs = current.guard.allowHandoffs && clean.guard.allowHandoffs,
             // Daily limits only ever get stricter through a restore.
             limits = limits.limits, pendingLimits = limits.pendingLimits, limitWaitHours = limits.limitWaitHours,
-        )
+        ))
         // Bedtime that is already on here is kept exactly as it is (a restore can't shorten or end it); otherwise the backup's applies.
         val bedtime = if (current.bedtime.enabled) current.bedtime else clean.bedtime
         // Safe web that is already on here is kept exactly as it is. Otherwise the backup's applies, but without its waiting requests
@@ -194,6 +206,17 @@ object BackupCodec {
             onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard, bedtime = bedtime, safeWeb = safeWeb,
             clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending, addWaitHours = waitHours,
         )
+    }
+
+    /**
+     * Today's app time after a restore: for each app the larger of what this phone and the backup counted, so a restore never
+     * gives time back. Counts from any other day than [todayStart] are ignored.
+     */
+    fun mergeUsage(current: UsageDay, backup: UsageDay?, todayStart: Long): UsageDay {
+        val theirs = backup?.takeIf { it.dayStart == todayStart }?.ms.orEmpty().filterValues { it in 1..MAX_DAY_MS }
+        if (theirs.isEmpty()) return current
+        val mine = if (current.dayStart == todayStart) current.ms else emptyMap()
+        return UsageDay(todayStart, (mine.keys + theirs.keys).associateWith { maxOf(mine[it] ?: 0L, theirs[it] ?: 0L) })
     }
 
     /** Items from the backup that aren't here yet are added; items already here are left alone. */

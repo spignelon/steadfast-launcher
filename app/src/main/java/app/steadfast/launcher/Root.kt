@@ -179,6 +179,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.CHOOSE_APP -> AppChooserPage(vm, s)
                         Route.GESTURES -> GesturesPage(vm, s)
                         Route.BACKUP -> BackupPage(vm, s)
+                        Route.SETUP_CHECK -> app.steadfast.launcher.ui.settings.SetupCheckPage(vm, s)
                         Route.GUARD -> app.steadfast.launcher.ui.settings.GuardPage(vm, s)
                         Route.TIMER -> app.steadfast.launcher.ui.settings.TimerPage(vm, s)
                         Route.BEDTIME -> app.steadfast.launcher.ui.settings.BedtimePage(vm, s)

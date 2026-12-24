@@ -1,6 +1,5 @@
 package app.steadfast.launcher.ui.onboarding
 
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -22,9 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +55,7 @@ import app.steadfast.launcher.ui.theme.LocalPalette
 import app.steadfast.launcher.ui.theme.Palette
 import app.steadfast.launcher.ui.theme.Palettes
 import app.steadfast.launcher.ui.theme.paletteOf
+import app.steadfast.launcher.ui.theme.previewPalette
 
 /** One page of the look picker: a built-in theme or one the person imported. */
 private sealed interface LookPage {
@@ -161,20 +158,6 @@ private fun sampleApps(installed: List<AppRef>): List<AppRef> {
     val byLabel = installed.groupBy { it.label }
     val picks = favourites.mapNotNull { byLabel[it]?.firstOrNull() }.take(3)
     return if (picks.size == 3) picks else (picks + installed.filter { it !in picks }.sortedBy { it.label }).take(3)
-}
-
-/** The colours a built-in preset will have; Material You needs the phone's own colours. */
-@Composable
-private fun previewPalette(preset: ThemePreset): Palette {
-    val context = LocalContext.current
-    val systemDark = isSystemInDarkTheme()
-    return when {
-        preset == ThemePreset.MATERIAL_YOU && Build.VERSION.SDK_INT >= 31 -> {
-            val c = if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            Palette(c.surface, c.surfaceContainerLowest, c.surfaceContainerHigh, c.onSurface, c.onSurfaceVariant, c.primary, c.onPrimary, systemDark)
-        }
-        else -> Palettes.of(preset)
-    }
 }
 
 @Composable
