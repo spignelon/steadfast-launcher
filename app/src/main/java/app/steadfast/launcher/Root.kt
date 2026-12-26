@@ -108,6 +108,11 @@ fun SteadfastRoot(vm: AppViewModel) {
         s.onboarded && app.steadfast.launcher.data.BedtimePolicy.isActive(s.bedtime, java.time.LocalDateTime.now())
     }
     LaunchedEffect(bedtime) { if (bedtime) { vm.popToHome(); vm.cancelPause() } }
+    // The morning lock replaces the home screen the same way, but the note pages and the mindful pause still work over it.
+    val morning = androidx.compose.runtime.remember(s.morning, minuteTick) {
+        s.onboarded && app.steadfast.launcher.data.MorningPolicy.isActive(s.morning, java.time.LocalDateTime.now())
+    }
+    LaunchedEffect(morning) { if (morning) { vm.popToHome(); vm.cancelPause() } }
 
     // Safe web switched on but not working: the home screen is replaced by one with the essentials and a Fix button.
     val safeWebDown by (context.applicationContext as app.steadfast.launcher.SteadfastApp).safeWebMonitor.down.collectAsStateWithLifecycle()
@@ -139,7 +144,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                 }
             }
             // Drifting particles belong to the home screen only: nothing runs while a page or the pause is open.
-            if (look.scene && s.onboarded && !bedtime && vm.stack.isEmpty() && vm.pendingPause == null) app.steadfast.launcher.ui.components.ParticleLayer()
+            if (look.scene && s.onboarded && !bedtime && !morning && vm.stack.isEmpty() && vm.pendingPause == null) app.steadfast.launcher.ui.components.ParticleLayer()
             if (!s.onboarded) {
                 Onboarding(vm)
             } else if (bedtime) {
@@ -149,7 +154,9 @@ fun SteadfastRoot(vm: AppViewModel) {
                 // While a page or the pause screen covers home, screen readers must not reach the rows underneath either.
                 val covered = top != null || vm.pendingPause != null
                 Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    if (safeWebDown) app.steadfast.launcher.ui.home.SafeWebDownScreen(vm, s, onFix = { vm.push(Route.SAFE_WEB) }) else HomeScreen(vm, s)
+                    if (safeWebDown) app.steadfast.launcher.ui.home.SafeWebDownScreen(vm, s, onFix = { vm.push(Route.SAFE_WEB) })
+                    else if (morning) app.steadfast.launcher.ui.home.MorningScreen(vm, s, minuteTick)
+                    else HomeScreen(vm, s)
                 }
                 AnimatedContent(
                     targetState = top,
@@ -183,6 +190,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                         Route.GUARD -> app.steadfast.launcher.ui.settings.GuardPage(vm, s)
                         Route.TIMER -> app.steadfast.launcher.ui.settings.TimerPage(vm, s)
                         Route.BEDTIME -> app.steadfast.launcher.ui.settings.BedtimePage(vm, s)
+                        Route.MORNING -> app.steadfast.launcher.ui.settings.MorningPage(vm, s)
                         Route.SAFE_WEB -> app.steadfast.launcher.ui.settings.SafeWebPage(vm, s)
                         Route.LIMITS -> app.steadfast.launcher.ui.settings.LimitsPage(vm, s)
                         else -> Box(Modifier.fillMaxSize())

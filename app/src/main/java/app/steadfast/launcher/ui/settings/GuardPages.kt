@@ -145,7 +145,7 @@ private fun PendingOffRow(vm: AppViewModel, g: GuardSettings, rule: GuardRule) {
     var left by remember(pending) { mutableStateOf(HomeRulePolicy.remainingMs(pending, vm.now())) }
     LaunchedEffect(pending) { while (true) { delay(1000); left = HomeRulePolicy.remainingMs(pending, vm.now()) } }
     SettingRow(
-        if (left > 0) "Turns off in ${formatDuration(left)}" else "Turns off after bedtime",
+        if (left > 0) "Turns off in ${formatDuration(left)}" else "Turns off after the lock",
         "Tap to cancel and keep it on",
         onClick = { vm.cancelGuardOff(rule) },
     )

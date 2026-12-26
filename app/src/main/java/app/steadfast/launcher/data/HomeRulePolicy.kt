@@ -15,7 +15,7 @@ import java.time.LocalDateTime
  *  - [GuardSettings.keepElsewhere] is on by default and switched back on whenever a rule is switched on.
  *  - Switching it, or the app guard, off while something is being enforced is a request that takes effect once the wait is
  *    over. It can be cancelled; asking again changes nothing, so the wait can't be restarted or shortened.
- *  - Nothing gets looser from an hour before bedtime until it ends.
+ *  - Nothing gets looser from an hour before bedtime until it ends, or from 12 hours before the morning lock until it ends.
  */
 object HomeRulePolicy {
     private const val HOUR = 60L * 60 * 1000
@@ -26,7 +26,7 @@ object HomeRulePolicy {
         if (rule == GuardRule.KEEP_ELSEWHERE) g.copy(keepElsewhere = on) else g.copy(closeOthers = on)
 
     /** True when there is a rule that could be keeping apps closed. */
-    fun hasRules(s: Settings): Boolean = s.guard.closeOthers || s.guard.limits.isNotEmpty() || s.bedtime.enabled || s.safeWeb.enabled
+    fun hasRules(s: Settings): Boolean = s.guard.closeOthers || s.guard.limits.isNotEmpty() || s.bedtime.enabled || s.morning.enabled || s.safeWeb.enabled
 
     fun pendingFor(g: GuardSettings, rule: GuardRule): PendingOff? = g.pendingOff.firstOrNull { it.rule == rule }
 
@@ -50,7 +50,7 @@ object HomeRulePolicy {
 
     fun cancel(g: GuardSettings, rule: GuardRule): GuardSettings = g.copy(pendingOff = g.pendingOff.filterNot { it.rule == rule })
 
-    /** The settings with every request whose wait is over put into effect; nothing while bedtime is [frozen]. Returns [g] itself when nothing is due. */
+    /** The settings with every request whose wait is over put into effect; nothing while bedtime or the morning lock is [frozen]. Returns [g] itself when nothing is due. */
     fun apply(g: GuardSettings, now: Stamp, frozen: Boolean): GuardSettings {
         if (frozen) return g
         val due = g.pendingOff.filter { isDue(it, now) }
@@ -61,18 +61,19 @@ object HomeRulePolicy {
     /** [s] as it is in force at [now] and local time [t]. The stamp is only read when a request is waiting. */
     fun effective(s: Settings, t: LocalDateTime, now: () -> Stamp): Settings {
         if (s.guard.pendingOff.isEmpty()) return s
-        val g = apply(s.guard, now(), BedtimePolicy.isFrozen(s.bedtime, t))
+        val g = apply(s.guard, now(), BedtimePolicy.isFrozen(s.bedtime, t) || MorningPolicy.isFrozen(s.morning, t))
         return if (g === s.guard) s else s.copy(guard = g)
     }
 
     /**
-     * After a change from [old] to [new]: switching on the app guard, a first daily limit or bedtime switches "keep the rules in
+     * After a change from [old] to [new]: switching on the app guard, a first daily limit, bedtime or the morning lock switches "keep the rules in
      * other launchers" back on.
      */
     fun rearm(old: Settings, new: Settings): Settings {
         val switchedOn = (!old.guard.closeOthers && new.guard.closeOthers) ||
             (old.guard.limits.isEmpty() && new.guard.limits.isNotEmpty()) ||
-            (!old.bedtime.enabled && new.bedtime.enabled)
+            (!old.bedtime.enabled && new.bedtime.enabled) ||
+            (!old.morning.enabled && new.morning.enabled)
         return if (switchedOn) new.copy(guard = turnOn(new.guard, GuardRule.KEEP_ELSEWHERE)) else new
     }
 

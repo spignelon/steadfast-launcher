@@ -28,6 +28,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.data.BedtimePolicy
+import app.steadfast.launcher.data.MorningPolicy
+import app.steadfast.launcher.model.MorningSettings
 import app.steadfast.launcher.data.HomeRulePolicy
 import app.steadfast.launcher.model.GuardRule
 import app.steadfast.launcher.model.BedtimeSettings
@@ -72,7 +74,7 @@ import app.steadfast.launcher.data.themes.FontCheck
 import app.steadfast.launcher.guard.DayWindow
 import app.steadfast.launcher.safeweb.SafeWebController
 
-enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, ADD_WAIT, SAFE_WEB, LIMITS, SETUP_CHECK }
+enum class Route { SETTINGS, PICKER, APPEARANCE, CARDS, ABOUT, NOTES_LIST, NOTE_EDIT, ONBOARDING, PROFILES, PROFILE_EDIT, PAUSE, FOCUS, WEATHER, CHOOSE_APP, GESTURES, BACKUP, ARRANGE, GUARD, TIMER, BEDTIME, MORNING, ADD_WAIT, SAFE_WEB, LIMITS, SETUP_CHECK }
 
 enum class ChooserTarget { CLOCK, CALENDAR, WEATHER, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, DOUBLE_TAP }
 
@@ -108,7 +110,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** True while the bedtime lock is on: no page of Steadfast opens then, only the short list of allowed apps. */
     fun bedtimeNow(): Boolean = settings.value?.let { BedtimePolicy.isActive(it.bedtime, java.time.LocalDateTime.now()) } == true
 
-    fun push(route: Route) { if (bedtimeNow() && route != Route.ONBOARDING) return; if (stack.lastOrNull() != route) stack.add(route) }
+    /** True while the morning lock is on: then only the note pages open (and Safe web, to fix it when it is down). */
+    fun morningNow(): Boolean = settings.value?.let { MorningPolicy.isActive(it.morning, java.time.LocalDateTime.now()) } == true
+
+    private fun mayOpen(route: Route): Boolean = when {
+        route == Route.ONBOARDING -> true
+        bedtimeNow() -> false
+        !morningNow() -> true
+        route == Route.NOTES_LIST || route == Route.NOTE_EDIT -> true
+        else -> route == Route.SAFE_WEB && getApplication<SteadfastApp>().safeWebMonitor.down.value
+    }
+
+    fun push(route: Route) { if (mayOpen(route) && stack.lastOrNull() != route) stack.add(route) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
     fun popToHome() = stack.clear()
 
@@ -421,7 +434,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (!ok) toast(failure)
     }
 
-    private fun toast(text: String) {
+    fun toast(text: String) {
         android.widget.Toast.makeText(getApplication(), text, android.widget.Toast.LENGTH_SHORT).show()
     }
 
@@ -564,6 +577,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val t = java.time.LocalDateTime.now()
         val enforced = app.steadfast.launcher.guard.GuardAccess.isEnabled(getApplication()) && HomeRulePolicy.hasRules(cur)
         if (enforced && BedtimePolicy.isFrozen(cur.bedtime, t)) { toast(BedtimePolicy.refusal(cur.bedtime, t)); return }
+        if (enforced && MorningPolicy.isFrozen(cur.morning, t)) { toast(MorningPolicy.refusal(cur.morning, t)); return }
         val stamp = now()
         update { s -> s.copy(guard = HomeRulePolicy.turnOff(s.guard, rule, enforced, stamp)) }
     }
@@ -579,9 +593,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val new = BedtimePolicy.clean(f(cur.bedtime))
         val t = java.time.LocalDateTime.now()
         if (!BedtimePolicy.canChange(cur.bedtime, new, t)) { toast(BedtimePolicy.refusal(cur.bedtime, t)); return false }
+        if (MorningPolicy.overlaps(new, cur.morning)) { toast("That overlaps the morning lock. Change the morning lock first."); return false }
         update { s ->
             val n = BedtimePolicy.clean(f(s.bedtime))
-            if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now())) HomeRulePolicy.rearm(s, s.copy(bedtime = n)) else s
+            if (BedtimePolicy.canChange(s.bedtime, n, java.time.LocalDateTime.now()) && !MorningPolicy.overlaps(n, s.morning))
+                HomeRulePolicy.rearm(s, s.copy(bedtime = n)) else s
+        }
+        return true
+    }
+
+    /**
+     * Changes the morning lock if the rules allow it right now (nothing while it is on, only stricter changes from 12 hours
+     * before it starts, and never overlapping bedtime). Returns false, with a short explanation, when it is refused.
+     */
+    fun updateMorning(f: (MorningSettings) -> MorningSettings): Boolean {
+        val cur = settings.value ?: return false
+        val new = MorningPolicy.clean(f(cur.morning))
+        val t = java.time.LocalDateTime.now()
+        if (!MorningPolicy.canChange(cur.morning, new, t)) { toast(MorningPolicy.refusal(cur.morning, t)); return false }
+        if (MorningPolicy.overlaps(cur.bedtime, new)) { toast(MorningPolicy.overlapMessage(cur.bedtime)); return false }
+        update { s ->
+            val n = MorningPolicy.clean(f(s.morning))
+            if (MorningPolicy.canChange(s.morning, n, java.time.LocalDateTime.now()) && !MorningPolicy.overlaps(s.bedtime, n))
+                HomeRulePolicy.rearm(s, s.copy(morning = n)) else s
         }
         return true
     }

@@ -24,6 +24,7 @@ import app.steadfast.launcher.data.BedtimePolicy
 import app.steadfast.launcher.data.Clocks
 import app.steadfast.launcher.data.HomeRulePolicy
 import app.steadfast.launcher.data.LimitPolicy
+import app.steadfast.launcher.data.MorningPolicy
 import app.steadfast.launcher.data.ProfileSchedules
 import app.steadfast.launcher.model.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -179,9 +180,17 @@ class GuardService : AccessibilityService() {
 
     /** The rules in force now, as bedtime or as the user's own choice of apps. */
     private fun currentRules(s: Settings): GuardPolicy.Rules {
-        val extra = if (bedtimeActive(s) || safeWebDown) setOfNotNull(s.clockApp?.takeIf { !it.isShortcut }?.pkg) else emptySet()
-        return GuardPolicy.rules(s, bedtimeActive(s), essentials + extra, world, safeWebDown)
+        val bedtime = bedtimeActive(s)
+        val now = java.time.LocalDateTime.now()
+        val morning = if (MorningPolicy.isActive(s.morning, now)) MorningPolicy.allowedApps(s, now).mapTo(HashSet()) { it.pkg } else null
+        val extra = if (bedtime || morning != null || safeWebDown) setOfNotNull(s.clockApp?.takeIf { !it.isShortcut }?.pkg) else emptySet()
+        return GuardPolicy.rules(s, bedtime, essentials + extra, world, safeWebDown, morning)
     }
+
+    private fun morningActive(s: Settings) = MorningPolicy.isActive(s.morning, java.time.LocalDateTime.now())
+
+    /** True while bedtime or the morning lock is on. */
+    private fun timeLocked(s: Settings) = bedtimeActive(s) || morningActive(s)
 
     private fun bedtimeActive(s: Settings) = BedtimePolicy.isActive(s.bedtime, java.time.LocalDateTime.now())
 
@@ -217,13 +226,13 @@ class GuardService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) { onContentChanged(event); return }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val s = current() ?: return
-        if (!s.onboarded || !(s.guard.any || s.bedtime.enabled || s.safeWeb.enabled)) return
+        if (!s.onboarded || !(s.guard.any || s.bedtime.enabled || s.morning.enabled || s.safeWeb.enabled)) return
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString()
         val now = SystemClock.uptimeMillis()
 
         val bedtime = bedtimeActive(s)
-        val lock = bedtime || safeWebDown
+        val lock = timeLocked(s) || safeWebDown
         val rules = currentRules(s)
         val w = if (lock) world.copy(neverBlock = rules.neverBlock) else world
         val withPass = memory.copy(passUntil = maxOf(memory.passUntil, GuardAccess.passUntil()))
@@ -268,9 +277,9 @@ class GuardService : AccessibilityService() {
             closeForLimit(pkg)
             return
         }
-        if (!(s.guard.closeOthers || s.bedtime.enabled || safeWebDown)) return
+        if (!(s.guard.closeOthers || s.bedtime.enabled || s.morning.enabled || safeWebDown)) return
         val bedtime = bedtimeActive(s)
-        val lock = bedtime || safeWebDown
+        val lock = timeLocked(s) || safeWebDown
         if (!lock && !s.guard.closeOthers) return
         if (memory.passUntil > now || GuardAccess.passUntil() > now) return
         val rules = currentRules(s)
@@ -292,8 +301,8 @@ class GuardService : AccessibilityService() {
      */
     private fun checkFront() {
         val s = current() ?: return
-        val bedtime = s.bedtime.enabled && bedtimeActive(s)
-        if (!s.onboarded || !(bedtime || safeWebDown) || !mayEnforce(s)) return
+        val bedtime = bedtimeActive(s)
+        if (!s.onboarded || !(timeLocked(s) || safeWebDown) || !mayEnforce(s)) return
         val pkg = memory.frontPkg ?: return
         val rules = currentRules(s)
         val w = world.copy(neverBlock = rules.neverBlock)
@@ -318,8 +327,8 @@ class GuardService : AccessibilityService() {
     private fun scheduleBedtimeChecks() {
         main.removeCallbacks(bedtimeCheck)
         val s = current() ?: return
-        if (!s.onboarded || !(s.bedtime.enabled || safeWebDown)) return
-        val active = bedtimeActive(s) || safeWebDown
+        if (!s.onboarded || !(s.bedtime.enabled || s.morning.enabled || safeWebDown)) return
+        val active = timeLocked(s) || safeWebDown
         val interactive = getSystemService(PowerManager::class.java)?.isInteractive == true
         val wait = if (active) { if (interactive) 15_000L else return } else minOf(msToNextMinute() + 500, 60_000L)
         main.postDelayed(bedtimeCheck, wait)
@@ -355,6 +364,7 @@ class GuardService : AccessibilityService() {
             val text = when {
                 limit -> "$label: today's time is used up. It opens again tomorrow"
                 bedtime && until != null -> "Bedtime. $label opens again at ${ProfileSchedules.clock(until)}"
+                settings?.let(::morningActive) == true -> "Morning lock. $label opens again at ${ProfileSchedules.clock(MorningPolicy.opensAt(settings!!, java.time.LocalDateTime.now(), pkg))}"
                 safeWebDown -> "Safe web is off. $label opens again once it is back on."
                 else -> "$label isn't one of your apps"
             }

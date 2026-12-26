@@ -67,7 +67,8 @@ fun BedtimePage(vm: AppViewModel, s: Settings) {
     fun apply(f: (BedtimeSettings) -> BedtimeSettings) {
         val now = LocalDateTime.now() // not the time the page was drawn: it may have been open for hours
         val new = BedtimePolicy.clean(f(b))
-        if (!BedtimePolicy.isFrozen(b, now) && BedtimePolicy.isFrozen(new, now)) confirm = f else vm.updateBedtime(f)
+        val freezes = !BedtimePolicy.isFrozen(b, now) && BedtimePolicy.isFrozen(new, now)
+        if (freezes && !app.steadfast.launcher.data.MorningPolicy.overlaps(new, s.morning)) confirm = f else vm.updateBedtime(f)
     }
 
     Box {

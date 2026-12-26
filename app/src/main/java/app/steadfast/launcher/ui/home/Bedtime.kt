@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -24,7 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.steadfast.launcher.AppViewModel
+import app.steadfast.launcher.data.MorningPolicy
 import app.steadfast.launcher.data.ProfileSchedules
+import app.steadfast.launcher.model.CardType
+import app.steadfast.launcher.ui.cards.CardItem
 import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.ui.theme.LocalPalette
@@ -69,6 +73,7 @@ internal fun BedtimeContent(
     headline: String = "Bedtime until ${ProfileSchedules.clock(settings.bedtime.schedule.endMin)}",
     message: String = "Everything else is closed. Rest well.",
     action: @Composable () -> Unit = {},
+    below: @Composable () -> Unit = {},
     icon: (AppRef, Int) -> androidx.compose.ui.graphics.ImageBitmap?,
 ) {
     val p = LocalPalette.current
@@ -76,7 +81,8 @@ internal fun BedtimeContent(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = statusTop + 40.dp, bottom = navBottom + 32.dp),
+        // The status bar's space is outside the scroll, so rows never run under its icons.
+        Modifier.fillMaxSize().padding(top = statusTop).imePadding().verticalScroll(rememberScrollState()).padding(top = 40.dp, bottom = navBottom + 32.dp),
         horizontalAlignment = androidx.compose.ui.Alignment.Start,
     ) {
         ClockHeader(home, onClockClick = {}, onDateClick = {}, modifier = Modifier.fillMaxWidth())
@@ -100,7 +106,34 @@ internal fun BedtimeContent(
                 )
             }
         }
+        below()
     }
+}
+
+/**
+ * What replaces the home screen during the morning lock: the clock, when it ends, the allowed apps, and the Tasks and Notes
+ * cards. [now] is the minute on screen, so the work apps appear on time.
+ */
+@Composable
+fun MorningScreen(vm: AppViewModel, settings: Settings, now: java.time.LocalDateTime) {
+    val t = maxOf(now, java.time.LocalDateTime.now())
+    BackHandler(enabled = true) {}
+
+    val apps = MorningPolicy.allowedApps(settings, t).map { ref ->
+        BedtimeEntry(settings.appPrefs[ref.key]?.label ?: ref.label, ref) { vm.open(ref) } // the mindful pause still applies
+    }
+    val later = MorningPolicy.workLaterAt(settings, t)
+    BedtimeContent(
+        settings, essentialEntries(vm, settings) + apps, icon = { ref, px -> vm.icon(ref, px) },
+        headline = "Morning lock until ${ProfileSchedules.clock(MorningPolicy.current(settings.morning, t)?.endMin ?: 0)}",
+        message = if (later != null) "Your work apps open at ${ProfileSchedules.clock(later)}." else "Start your day first. The rest can wait.",
+        below = {
+            Spacer(Modifier.height(18.dp))
+            for (type in listOf(CardType.TODO, CardType.NOTES)) {
+                settings.cards.firstOrNull { it.type == type }?.let { CardItem(vm, it, collapsible = true) }
+            }
+        },
+    )
 }
 
 /**

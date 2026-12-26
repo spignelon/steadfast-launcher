@@ -133,4 +133,11 @@ class HomeRulePolicyTest {
             }
         }
     }
+
+    @Test fun theMorningLockCountsAsARuleAndFreezesSwitchingThingsOff() {
+        val on = app.steadfast.launcher.model.Settings(morning = app.steadfast.launcher.model.MorningSettings(enabled = true))
+        assertTrue(HomeRulePolicy.hasRules(on))
+        val off = app.steadfast.launcher.model.Settings(guard = app.steadfast.launcher.model.GuardSettings(keepElsewhere = false))
+        assertTrue(HomeRulePolicy.rearm(off, off.copy(morning = on.morning)).guard.keepElsewhere)
+    }
 }

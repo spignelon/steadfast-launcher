@@ -92,7 +92,10 @@ object BackupCodec {
             .distinctBy { if (it.slot == Slot.HOME) "${it.profileId}|${it.app.key}" else it.slot.name }
             .take(CoolingOffPolicy.MAX_PENDING)
             .map { it.copy(waitHours = CoolingOffPolicy.cleanWaitHours(it.waitHours)) }
+        val bedtime = BedtimePolicy.clean(s.bedtime)
+        val morning = MorningPolicy.clean(s.morning)
         return s.copy(
+            morning = if (MorningPolicy.overlaps(bedtime, morning)) morning.copy(enabled = false) else morning,
             profiles = profiles, activeProfile = active, cards = cards, pending = pending,
             addWaitHours = CoolingOffPolicy.cleanWaitHours(s.addWaitHours),
             scheduleApplied = null, // let the schedule decide afresh on this device
@@ -103,7 +106,7 @@ object BackupCodec {
                 timerY = s.guard.timerY.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.25f,
                 timerPkgs = s.guard.timerPkgs.take(MAX_TIMER_APPS).toSet(),
             ))),
-            bedtime = BedtimePolicy.clean(s.bedtime),
+            bedtime = bedtime,
             safeWeb = SafeWebPolicy.clean(s.safeWeb),
         )
     }
@@ -198,12 +201,17 @@ object BackupCodec {
             limits = limits.limits, pendingLimits = limits.pendingLimits, limitWaitHours = limits.limitWaitHours,
         ))
         // Bedtime that is already on here is kept exactly as it is (a restore can't shorten or end it); otherwise the backup's applies.
-        val bedtime = if (current.bedtime.enabled) current.bedtime else clean.bedtime
+        var bedtime = if (current.bedtime.enabled) current.bedtime else clean.bedtime
+        // The same for the morning lock. The two may never overlap, so the one that is new here gives way.
+        var morning = if (current.morning.enabled) current.morning else clean.morning
+        if (MorningPolicy.overlaps(bedtime, morning)) {
+            if (current.morning.enabled) bedtime = current.bedtime else morning = current.morning
+        }
         // Safe web that is already on here is kept exactly as it is. Otherwise the backup's applies, but without its waiting requests
         // (their clocks belong to another phone) and without Strict (that is the device's own state, not something a file can set).
         val safeWeb = if (current.safeWeb.enabled) current.safeWeb else clean.safeWeb.copy(pending = emptyList(), strict = false)
         return clean.copy(
-            onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard, bedtime = bedtime, safeWeb = safeWeb,
+            onboarded = true, profiles = profiles, theme = theme, gestures = gestures, guard = guard, bedtime = bedtime, morning = morning, safeWeb = safeWeb,
             clockApp = clock, calendarApp = calendar, weatherApp = weather, pending = pending, addWaitHours = waitHours,
         )
     }

@@ -55,4 +55,17 @@ class BedtimeScreenTest {
         rule.onNodeWithText("GPay").assertDoesNotExist()
         rule.onNodeWithText("Contacts").assertIsDisplayed()
     }
+
+    @Test fun theMorningLockShowsItsOwnHeadlineAndWhatGoesUnderTheList() {
+        rule.setContent {
+            SteadfastTheme(ThemeSettings()) {
+                BedtimeContent(
+                    settings, listOf(BedtimeEntry("Phone", null) {}),
+                    headline = "Morning lock until 11:00", below = { androidx.compose.material3.Text("Tasks go here") },
+                ) { _, _ -> null }
+            }
+        }
+        rule.onNodeWithText("Morning lock until 11:00").assertIsDisplayed()
+        rule.onNodeWithText("Tasks go here").assertExists()
+    }
 }
