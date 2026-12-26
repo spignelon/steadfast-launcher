@@ -55,7 +55,7 @@ On setup you **pick the apps you want**, as many or as few as you like, and choo
 
 Search only finds apps already on your home screen, and a backup restore can't be used to sneak apps in: anything it would add becomes a normal waiting request.
 
-## App guard, daily limits, usage timer and bedtime (optional)
+## App guard, daily limits, usage timer, bedtime and morning lock (optional)
 
 Extras that need Android's Accessibility permission, which you switch on yourself (Settings > Stay on track, or during setup). All of them are off until you choose them.
 
@@ -64,6 +64,8 @@ Extras that need Android's Accessibility permission, which you switch on yoursel
 - **Floating timer** is a small clock that floats over the apps you pick and counts how long you used that app today. Drag it anywhere, change its colour, and choose when a new day starts (for example 4:00 am if you sleep at 3).
 
 - **Bedtime lock** closes everything except the phone, messages, contacts and your clock (so an alarm still works), plus up to two apps you choose (a payment app, a cab), from a time you set until morning. Steadfast's home becomes one short list of those apps. Settings is closed too, and there is no way to end it early: from an hour before it starts until it ends you can only make it stricter (more days, an earlier start, a later end, fewer apps). Calls and emergency numbers always work.
+
+- **Morning lock** (new, in the 1.4.6 beta) keeps the first hours of your day from disappearing into a feed. Give each kind of day its own time (9:00 to 11:00 on weekdays, noon on weekends; 6 hours at most). Until it ends only the phone, messages, contacts, your clock and up to five apps you pick from your home screen open, with your tasks and notes on screen. A second profile, such as Work, can join at a set time. There is no way to end it early, and from 12 hours before it starts you can only make it stricter, so it can't be switched off the night before. It never overlaps bedtime: it starts when bedtime has ended, or later.
 
 The service only learns which app is showing (that a window opened or changed), so it knows which app is in front. It cannot read your screen, your messages or what you type, and nothing leaves your phone. On Android 13 and later, an app installed from a file has to be allowed under "restricted settings" first (App info, three dots); Steadfast explains this when you turn it on. The rules keep working if you make another launcher your home app: **Keep these rules in other launchers** is on by default and comes back on whenever you switch a rule on. Switching it, or App guard, off takes the same wait as your daily limits (1 day at least); you can cancel while it waits. Switching off the Accessibility permission or uninstalling Steadfast still ends them.
 
@@ -80,7 +82,7 @@ Hides adult websites on the whole phone, and is slow to turn off. Choose **Famil
 - **Profiles** such as Work, Personal or Trading, each with its own apps and focus list. Switch with chips on the home screen, or by a day-and-time schedule
 - **Mindful pause**: an optional 5, 10 or 30 second breathing countdown before chosen apps open
 - Rename any app from its long-press menu
-- **App guard**, a **floating usage timer** and a **bedtime lock** (optional, Accessibility permission): close apps you didn't choose, see today's time on the apps you pick, and keep only the essentials open at night
+- **App guard**, a **floating usage timer**, a **bedtime lock** and a **morning lock** (optional, Accessibility permission): close apps you didn't choose, see today's time on the apps you pick, and keep only what you need open at night and after waking
 - **Web apps and shortcuts**: add a site from your browser ("Add to Home screen" or "Install app") while Steadfast is your home app and it offers to keep it in Choose your apps. It then follows the same rules as any other app
 
 **Gestures**

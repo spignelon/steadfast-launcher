@@ -214,6 +214,26 @@ data class BedtimeSettings(
     companion object { const val MAX_EXTRA = 2 }
 }
 
+/**
+ * The morning lock. While one of [windows] is open (and [enabled]) only the phone, messages, contacts, the clock and up to
+ * [MAX_APPS] [apps] can be opened. From [workFromMin] the home apps of the profile [workProfileId] join them, until that window
+ * ends. Each day belongs to at most one window. It never overlaps bedtime; see MorningPolicy for the rules.
+ */
+@Serializable
+data class MorningSettings(
+    val enabled: Boolean = false,
+    val windows: List<ProfileSchedule> = listOf(ProfileSchedule(days = ProfileSchedule.WEEKDAYS, startMin = 9 * 60, endMin = 11 * 60)),
+    val apps: List<AppRef> = emptyList(),
+    val workProfileId: String? = null,
+    val workFromMin: Int = 10 * 60,
+) {
+    companion object {
+        const val MAX_WINDOWS = 3
+        const val MAX_APPS = 5
+        const val MAX_LENGTH_MIN = 6 * 60
+    }
+}
+
 @Serializable enum class SafeWebLevel { FAMILY, ADULT_ONLY }
 @Serializable enum class SafeWebMethod { LOCAL_VPN, PRIVATE_DNS }
 
@@ -273,6 +293,7 @@ data class Settings(
     val layout: LayoutMode = LayoutMode.SCROLL,
     val guard: GuardSettings = GuardSettings(),
     val bedtime: BedtimeSettings = BedtimeSettings(),
+    val morning: MorningSettings = MorningSettings(),
     val safeWeb: SafeWebSettings = SafeWebSettings(),
     val cards: List<CardPrefs> = listOf(
         CardPrefs(CardType.TODO, expanded = true),

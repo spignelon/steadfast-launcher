@@ -96,9 +96,9 @@ fun SetupCheckPage(vm: AppViewModel, s: Settings) {
         SectionLabel("Permissions")
         Step("Default home app", "So the Home button brings you to Steadfast", home.isDefault, home.request)
 
-        if (s.guard.any || s.bedtime.enabled || s.safeWeb.enabled) {
+        if (s.guard.any || s.bedtime.enabled || s.morning.enabled || s.safeWeb.enabled) {
             val on = remember(again) { GuardAccess.isEnabled(context) }
-            Step("Accessibility", "Needed for the app guard, bedtime, daily limits, the timer and Safe web. Steadfast only learns which app is open", on) {
+            Step("Accessibility", "Needed for the app guard, bedtime, the morning lock, daily limits, the timer and Safe web. Steadfast only learns which app is open", on) {
                 context.open(GuardAccess.settingsIntent())
             }
             if (!on && Build.VERSION.SDK_INT >= 33) SettingRow(
