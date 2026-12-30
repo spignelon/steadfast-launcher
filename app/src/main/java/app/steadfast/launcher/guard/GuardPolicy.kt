@@ -1,5 +1,6 @@
 package app.steadfast.launcher.guard
 
+import app.steadfast.launcher.data.HomeSearch
 import app.steadfast.launcher.model.GestureType
 import app.steadfast.launcher.model.Settings
 
@@ -48,7 +49,7 @@ data class GuardMemory(
 }
 
 /**
- * The rules of the app guard. An app is allowed when you chose it (on the home screen of the profile in use and not hidden
+ * The rules of the app guard. An app is allowed when you chose it (in one of your groups and not hidden
  * by focus mode, or a clock/calendar/weather/gesture app) or when Steadfast itself has just started it. Everything else
  * that has a launcher icon is closed, except the few system apps in [GuardWorld.neverBlock].
  */
@@ -59,10 +60,8 @@ object GuardPolicy {
     /** The packages the user chose, from [s]. */
     fun chosen(s: Settings): Set<String> {
         val out = HashSet<String>()
-        val p = s.profile
-        for (a in p.apps) {
+        for (a in HomeSearch.apps(s)) {
             if (a.isShortcut) continue // a web app runs inside its browser: Steadfast's own launch lets it through
-            if (s.focusMode && a.key in p.distractingKeys) continue
             out += a.pkg
         }
         s.clockApp?.takeIf { !it.isShortcut }?.let { out += it.pkg }

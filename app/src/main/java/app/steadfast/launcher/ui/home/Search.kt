@@ -51,15 +51,15 @@ import app.steadfast.launcher.ui.theme.SIcon
 import app.steadfast.launcher.ui.theme.SIcons
 
 @Composable
-fun SearchOverlay(vm: AppViewModel, settings: Settings, homeApps: List<AppRef>, onClose: () -> Unit) {
+fun SearchOverlay(vm: AppViewModel, settings: Settings, apps: List<AppRef>, onClose: () -> Unit) {
     val p = LocalPalette.current
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     BackHandler(onBack = onClose)
 
-    val results = remember(query, homeApps, settings.appPrefs) {
-        HomeSearch.search(homeApps, query) { settings.appPrefs[it.key]?.label ?: it.label }
+    val results = remember(query, apps, settings.appPrefs) {
+        HomeSearch.search(apps, query) { settings.appPrefs[it.key]?.label ?: it.label }
     }
 
     LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
@@ -109,7 +109,7 @@ fun SearchOverlay(vm: AppViewModel, settings: Settings, homeApps: List<AppRef>, 
                 }
             }
             if (results.isEmpty() && query.isNotBlank()) item("none") {
-                Text("Nothing on your home screen matches.", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
+                Text("None of your apps match.", color = p.textDim, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp))
             }
             if (query.isNotBlank() && "settings".startsWith(query.trim().lowercase())) item("settings") {
                 Row(
