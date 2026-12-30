@@ -83,12 +83,12 @@ fun ProfilesPage(vm: AppViewModel, s: Settings) {
         vm.editingProfileId = id
         vm.push(Route.PROFILE_EDIT)
     }
-    PageScaffold("Profiles", onBack = { vm.pop() }) {
+    PageScaffold("Groups", onBack = { vm.pop() }) {
         Text(
             "Keep a separate set of apps for work, personal life or trading. Switch from the chips on your home screen, or let a schedule do it.",
             color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
-        SectionLabel("Your profiles")
+        SectionLabel("Your groups")
         s.profiles.forEach { prof ->
             val active = prof.id == s.activeProfile
             SettingRow(
@@ -107,13 +107,13 @@ fun ProfilesPage(vm: AppViewModel, s: Settings) {
             }
         }
         if (s.profiles.size < 6) {
-            SectionLabel("Add a profile")
+            SectionLabel("Add a group")
             Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextBox(name, { name = it }, "Work, Trading, Weekend…", Modifier.weight(1f), onDone = ::add)
                 PillButton("Add", ::add, enabled = name.isNotBlank())
             }
         } else {
-            Text("You have the maximum of 6 profiles.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(24.dp))
+            Text("You have the maximum of 6 groups.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(24.dp))
         }
     }
 }
@@ -136,19 +136,19 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
         PageScaffold(prof.name, onBack = { vm.pop() }) {
             SectionLabel("Name")
             TextBox(
-                name, { name = it; if (it.isNotBlank()) vm.editProfile(prof.id) { p -> p.copy(name = it.trim()) } }, "Profile name",
+                name, { name = it; if (it.isNotBlank()) vm.editProfile(prof.id) { p -> p.copy(name = it.trim()) } }, "Group name",
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             )
 
             SectionLabel("Apps")
             SettingRow(
-                if (active) "This profile is showing now" else "Switch to this profile",
+                if (active) "This group is showing now" else "Switch to this group",
                 if (active) "Its apps are on your home screen" else "Shows its apps on your home screen",
                 onClick = if (active) null else ({ vm.switchProfile(prof.id) }),
             )
             SettingRow(
                 "Choose apps", prof.countLabel(),
-                onClick = { vm.switchProfile(prof.id); vm.push(Route.PICKER) },
+                onClick = { vm.openApps(Route.PICKER, prof.id) },
             ) { Chevron() }
 
             SectionLabel("Schedule")
@@ -160,19 +160,19 @@ fun ProfileEditPage(vm: AppViewModel, s: Settings) {
                 ScheduleEditor(sched, onChange = { n -> setSchedule { n } })
                 Text(
                     if (sched.startMin == sched.endMin) "Start and end are the same, so this schedule never switches on."
-                    else "When the window ends, Steadfast returns to your first profile without a schedule. You can still switch by hand at any time.",
+                    else "When the window ends, Steadfast returns to your first group without a schedule. You can still switch by hand at any time.",
                     color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
                 )
             }
 
             if (s.profiles.size > 1) {
                 SectionLabel("Danger zone")
-                SettingRow("Delete profile", "Removes its app list", onClick = { confirmDelete = true })
+                SettingRow("Delete group", "Removes its app list", onClick = { confirmDelete = true })
             }
         }
         SheetHost(confirmDelete, { confirmDelete = false }) {
             Text("Delete “${prof.name}”?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(8.dp))
-            Text("Its home apps are removed. Your installed apps are not affected.", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+            Text("Its app list is removed. Your installed apps are not affected.", color = p.textDim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
             SheetAction("Delete", SIcons.Trash, danger = true) { confirmDelete = false; vm.deleteProfile(prof.id) }
             SheetAction("Keep it", SIcons.Back) { confirmDelete = false }
         }
@@ -222,7 +222,7 @@ fun FocusSettingsPage(vm: AppViewModel, s: Settings) {
         SectionLabel("Status")
         ToggleRow("Focus mode", if (s.focusMode) "On" else "Off", s.focusMode) { vm.toggleFocus() }
         SectionLabel(if (s.profiles.size > 1) "Hidden in ${prof.name}" else "Apps to hide")
-        if (prof.apps.isEmpty()) Text("This profile has no home apps yet.", color = p.textDim, modifier = Modifier.padding(24.dp))
+        if (prof.apps.isEmpty()) Text("This group has no apps yet.", color = p.textDim, modifier = Modifier.padding(24.dp))
         prof.apps.forEach { ref ->
             ToggleRow(
                 s.appPrefs[ref.key]?.label ?: ref.label, checked = ref.key in prof.distractingKeys,
@@ -230,7 +230,7 @@ fun FocusSettingsPage(vm: AppViewModel, s: Settings) {
             )
         }
         if (s.profiles.size > 1) Text(
-            "Each profile keeps its own hidden apps.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            "Each group keeps its own hidden apps.", color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
         )
     }
 }

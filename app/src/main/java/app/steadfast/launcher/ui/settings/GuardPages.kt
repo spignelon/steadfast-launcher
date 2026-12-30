@@ -162,7 +162,7 @@ fun GuardPage(vm: AppViewModel, s: Settings) {
             SectionLabel("Status")
             AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
             SectionLabel("Rules")
-            ToggleRow("Close apps I didn't choose", "Your home apps, clock, calendar and weather apps are always allowed", g.closeOthers) { on ->
+            ToggleRow("Close apps I didn't choose", "The apps in your groups and your clock, calendar and weather apps are always allowed", g.closeOthers) { on ->
                 vm.setGuardRule(GuardRule.CLOSE_OTHERS, on)
                 if (on && !enabled) info = true
             }

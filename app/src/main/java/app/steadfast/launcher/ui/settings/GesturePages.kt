@@ -97,7 +97,7 @@ fun GesturesPage(vm: AppViewModel, s: Settings) {
 
     PageScaffold("Gestures", onBack = { vm.pop() }) {
         Text(
-            "Everything here is optional. Touch and hold an empty spot on your home screen to open settings, always. Apps chosen here wait the same as home apps, and you add them the same way.",
+            "Everything here is optional. Touch and hold an empty spot on your home screen to open settings, always. Apps chosen here wait like any other app, and you add them the same way.",
             color = p.textDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
         Gesture("Double tap", ChooserTarget.DOUBLE_TAP, g.doubleTap, "Tap twice on an empty part of the screen.")

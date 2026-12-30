@@ -127,9 +127,9 @@ fun MorningPage(vm: AppViewModel, s: Settings) {
             if (m.apps.size < MorningSettings.MAX_APPS) SettingRow("Add an app", onClick = { picking = true })
 
             SectionLabel("Work apps")
-            Note("Choose a profile and a time. From then until the lock ends, that profile's home apps open too.")
+            Note("Choose a group and a time. From then until the lock ends, that group's apps open too.")
             val work = s.profiles.firstOrNull { it.id == m.workProfileId }
-            SettingRow("Profile", work?.name ?: "None", onClick = { pickingProfile = true }) { Chevron() }
+            SettingRow("Group", work?.name ?: "None", onClick = { pickingProfile = true }) { Chevron() }
             if (work != null) {
                 SettingRow("Open from", ProfileSchedules.clock(m.workFromMin), onClick = {
                     TimePickerDialog(ctx, { _, h, min -> apply { it.copy(workFromMin = h * 60 + min) } }, m.workFromMin / 60, m.workFromMin % 60, true).show()
@@ -156,12 +156,12 @@ fun MorningPage(vm: AppViewModel, s: Settings) {
         }
 
         SheetHost(pickingProfile, { pickingProfile = false }) {
-            Text("Which profile has your work apps?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+            Text("Which group has your work apps?", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
             SheetAction("None", SIcons.Close) { pickingProfile = false; apply { it.copy(workProfileId = null) } }
             s.profiles.forEach { profile ->
                 SheetAction(profile.name, SIcons.Plus) { pickingProfile = false; apply { it.copy(workProfileId = profile.id) } }
             }
-            if (s.profiles.size < 2) Note("You have one profile. Add a Work profile under Settings, Profiles, to keep work apps apart.")
+            if (s.profiles.size < 2) Note("You have one group. Add a Work group under Settings, Groups, to keep work apps apart.")
         }
 
         SheetHost(confirm != null, { confirm = null }) {

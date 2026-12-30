@@ -190,7 +190,7 @@ class BackupTest {
         )
         val s = BackupCodec.sanitize(damaged)
         assertEquals(BackupCodec.MAX_PROFILES, s.profiles.size)
-        assertEquals("Profile", s.profiles[0].name)
+        assertEquals("Group", s.profiles[0].name)
         assertEquals(BackupCodec.MAX_APPS, s.profiles[0].apps.size)
         assertEquals("a", s.activeProfile)
         assertEquals(CardType.entries.toSet(), s.cards.map { it.type }.toSet())

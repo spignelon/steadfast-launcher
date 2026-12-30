@@ -82,7 +82,7 @@ object BackupCodec {
     /** Fixes up anything a hand-edited or damaged file could break. */
     fun sanitize(s: Settings): Settings {
         val profiles = s.profiles.distinctBy { it.id }.take(MAX_PROFILES).map { p ->
-            p.copy(name = p.name.trim().take(24).ifBlank { "Profile" }, apps = p.apps.distinctBy { it.key }.take(MAX_APPS))
+            p.copy(name = p.name.trim().take(24).ifBlank { "Group" }, apps = p.apps.distinctBy { it.key }.take(MAX_APPS))
         }.ifEmpty { listOf(Profile(id = "personal", name = "Personal")) }
         val active = if (profiles.any { it.id == s.activeProfile }) s.activeProfile else profiles.first().id
         val cards = CardType.entries.map { type -> s.cards.firstOrNull { it.type == type } ?: CardPrefs(type) }

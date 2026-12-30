@@ -1,6 +1,8 @@
 package app.steadfast.launcher.data
 
 import app.steadfast.launcher.model.AppRef
+import app.steadfast.launcher.model.Profile
+import app.steadfast.launcher.model.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,6 +29,24 @@ class HomeSearchTest {
     @Test fun bestMatchesComeFirst() {
         assertEquals("Maps", HomeSearch.search(home, "map").first().label)
         assertEquals("YouTube Music", HomeSearch.search(home, "ytm").first().label)
+    }
+
+    private fun groups(focus: Boolean, active: String = "home") = Settings(
+        profiles = listOf(
+            Profile("home", "Home", listOf(app("Gmail"), app("Feed")), distractingKeys = setOf(app("Feed").key)),
+            Profile("work", "Work", listOf(app("Teams"), app("Gmail"), app("Video")), distractingKeys = setOf(app("Video").key)),
+        ),
+        activeProfile = active, focusMode = focus,
+    )
+
+    @Test fun coversEveryGroupListingEachAppOnce() {
+        assertEquals(listOf("Gmail", "Feed", "Teams", "Video"), HomeSearch.apps(groups(false)).map { it.label })
+        assertEquals(listOf("Teams", "Gmail", "Video", "Feed"), HomeSearch.apps(groups(false, "work")).map { it.label })
+    }
+
+    @Test fun focusModeHidesWhatEachGroupHides() {
+        assertEquals(listOf("Gmail", "Teams"), HomeSearch.apps(groups(true)).map { it.label })
+        assertEquals(listOf("Teams", "Gmail"), HomeSearch.apps(groups(true, "work")).map { it.label })
     }
 }
 

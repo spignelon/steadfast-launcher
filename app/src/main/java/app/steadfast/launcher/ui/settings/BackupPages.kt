@@ -85,7 +85,7 @@ fun RestoreSheet(vm: AppViewModel) {
             if (extras.isNotEmpty()) Text("Includes " + extras.joinToString(", ") + ".", color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp)
             Text(
                 (if (whenText != null) "Made on $whenText. " else "") +
-                    "${b.settings.profiles.size} ${if (b.settings.profiles.size == 1) "profile" else "profiles"}, " +
+                    "${b.settings.profiles.size} ${if (b.settings.profiles.size == 1) "group" else "groups"}, " +
                     "${b.tasks.size} ${if (b.tasks.size == 1) "task" else "tasks"}, ${b.notes.size} ${if (b.notes.size == 1) "note" else "notes"}.",
                 color = p.textDim, fontSize = 14.sp, lineHeight = 21.sp,
             )

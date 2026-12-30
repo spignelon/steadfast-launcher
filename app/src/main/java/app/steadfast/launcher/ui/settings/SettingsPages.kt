@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +76,9 @@ import kotlin.math.roundToInt
 /** "5 apps". */
 fun Profile.countLabel(): String = if (apps.size == 1) "1 app" else "${apps.size} apps"
 
+private fun appsSummary(s: Settings): String =
+    if (s.profiles.size > 1) "${s.profiles.sumOf { it.apps.size }} apps in ${s.profiles.size} groups" else s.profile.countLabel()
+
 private fun Slot.title(): String = when (this) {
     Slot.HOME -> "Home app"
     Slot.CLOCK -> "Clock app"
@@ -105,10 +109,10 @@ fun SettingsHome(vm: AppViewModel, s: Settings) {
     val default = rememberDefaultLauncher()
     PageScaffold("Settings", onBack = { vm.pop() }) {
         SectionLabel("Home")
-        SettingRow("Home apps", s.profile.countLabel(), onClick = { vm.push(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
-        SettingRow("Arrange home apps", "Drag to change the order", onClick = { vm.push(Route.ARRANGE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Choose apps", appsSummary(s), onClick = { vm.openApps(Route.PICKER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Arrange apps", "Drag to change the order", onClick = { vm.openApps(Route.ARRANGE) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Wait for new apps", "${CoolingOffPolicy.waitLabel(s.addWaitHours)} · can only be made longer", onClick = { vm.push(Route.ADD_WAIT) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
-        SettingRow("Profiles", if (s.profiles.size > 1) "${s.profiles.size} profiles · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
+        SettingRow("Groups", if (s.profiles.size > 1) "${s.profiles.size} groups · ${s.profile.name} active" else "Work, personal, trading and more", onClick = { vm.push(Route.PROFILES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Gestures", "Swipes, double tap, lock screen", onClick = { vm.push(Route.GESTURES) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Weather", if (s.weather.enabled && s.weather.hasPlace) "On · ${s.weather.place}" else "Temperature and air quality", onClick = { vm.push(Route.WEATHER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
         SettingRow("Weather app", s.weatherApp?.label ?: "Auto-detect", onClick = { vm.chooseApp(app.steadfast.launcher.ChooserTarget.WEATHER) }) { SIcon(SIcons.Chevron, LocalPalette.current.textDim, size = 20.dp) }
@@ -155,26 +159,33 @@ fun HomeAppsPage(vm: AppViewModel, s: Settings, startArranging: Boolean = false)
     val p = LocalPalette.current
     val installed by vm.installed.collectAsStateWithLifecycle()
     var arrange by remember { mutableStateOf(startArranging) }
-    PageScaffold("Home apps", onBack = { vm.pop() }, scroll = false) {
+    val group = s.profiles.firstOrNull { it.id == vm.editingGroup } ?: s.profile
+    PageScaffold("Apps", onBack = { vm.pop() }, scroll = false) {
+        if (s.profiles.size > 1) ChoiceChips(s.profiles.map { it.id to it.name }, group.id, { vm.editingGroup = it })
         ChoiceChips(listOf(false to "Choose", true to "Arrange"), arrange, { arrange = it })
         if (!arrange) {
-            val waiting = s.pending.filter { it.slot == Slot.HOME && it.profileId == s.profile.id }
-            val onHomeKeys = s.profile.apps.mapTo(HashSet()) { it.key }
+            val waiting = s.pending.filter { it.slot == Slot.HOME && it.profileId == group.id }
+            val inGroup = group.apps.mapTo(HashSet()) { it.key }
             Text(
                 "A new app can be added after ${CoolingOffPolicy.waitLabel(s.addWaitHours)}. Then you decide: add it or decline it. Removing one is instant.",
                 color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
-            AppPicker(
-                installed, s.profile.apps,
-                onToggle = { ref -> if (ref.key in onHomeKeys) vm.removeHomeApp(ref) else vm.requestHomeApp(ref) },
-                modifier = Modifier.weight(1f), vm = vm, pending = waiting, icon = vm::icon,
-            )
+            // Keyed by group, so no row keeps acting on the group shown before.
+            key(group.id) {
+                AppPicker(
+                    installed, group.apps,
+                    onToggle = { ref -> if (ref.key in inGroup) vm.removeHomeApp(ref, group.id) else vm.requestHomeApp(ref, group.id) },
+                    modifier = Modifier.weight(1f), vm = vm, pending = waiting, icon = vm::icon,
+                )
+            }
         } else {
             Text(
-                "Press the handle on the right and drag an app to where you want it. This is the order on your home screen.",
+                "Press the handle on the right and drag an app to where you want it. This is the order in ${group.name}.",
                 color = p.textDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
-            ArrangeList(s.profile.apps, onMove = { from, to -> vm.moveHomeApp(from, to - from) }, modifier = Modifier.weight(1f))
+            key(group.id) {
+                ArrangeList(group.apps, onMove = { from, to -> vm.moveHomeApp(from, to - from, group.id) }, modifier = Modifier.weight(1f))
+            }
         }
     }
 }

@@ -25,13 +25,13 @@ class GuardPolicyTest {
 
     // ---- who is chosen ----
 
-    @Test fun chosenAreTheActiveProfilesAppsClockCalendarWeatherAndGestureApps() {
+    @Test fun chosenAreEveryGroupsAppsClockCalendarWeatherAndGestureApps() {
         val s = Settings(
             profiles = listOf(Profile("p", "P", apps = listOf(app("a"), app("b"))), Profile("q", "Q", apps = listOf(app("c")))), activeProfile = "p",
             clockApp = app("clock"), calendarApp = app("cal"), weatherApp = app("wx"),
             gestures = GestureSettings(swipeUp = GestureAction(GestureType.APP, app("g")), swipeDown = GestureAction(GestureType.SEARCH)),
         )
-        assertEquals(setOf("a", "b", "clock", "cal", "wx", "g"), GuardPolicy.chosen(s))
+        assertEquals(setOf("a", "b", "c", "clock", "cal", "wx", "g"), GuardPolicy.chosen(s))
     }
 
     @Test fun focusModeRemovesTheAppsItHides() {

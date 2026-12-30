@@ -517,15 +517,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- home apps ----
 
-    /** Taking an app off home is immediate. */
-    fun removeHomeApp(ref: AppRef) = updateProfile { p -> p.copy(apps = p.apps.filterNot { it.key == ref.key }) }
+    /** The group the Apps page is editing, or null for the one showing on the home screen. */
+    var editingGroup by mutableStateOf<String?>(null)
+
+    /** Opens the Apps page ([route]) on [groupId], without switching the group on the home screen. */
+    fun openApps(route: Route, groupId: String? = null) { editingGroup = groupId; push(route) }
+
+    private fun updateGroup(id: String?, transform: (Profile) -> Profile) = update { s ->
+        val target = id ?: s.activeProfile
+        s.copy(profiles = s.profiles.map { if (it.id == target) transform(it) else it })
+    }
+
+    /** Taking an app out of a group is immediate. */
+    fun removeHomeApp(ref: AppRef, groupId: String? = null) = updateGroup(groupId) { p -> p.copy(apps = p.apps.filterNot { it.key == ref.key }) }
 
     /**
-     * Asks for an app to be added to the active profile's home. When the wait is over the person adds it or declines it.
+     * Asks for an app to be added to a group (the one showing, unless [groupId] is given). When the wait is over the person
+     * adds it or declines it.
      */
-    fun requestHomeApp(ref: AppRef): Boolean {
+    fun requestHomeApp(ref: AppRef, groupId: String? = null): Boolean {
         val s = settings.value ?: return false
-        val p = s.profile
+        val p = s.profiles.firstOrNull { it.id == groupId } ?: s.profile
         if (p.apps.any { it.key == ref.key } || s.pending.any { it.slot == Slot.HOME && it.profileId == p.id && it.app.key == ref.key }) return false
         val stamp = now(); val id = UUID.randomUUID().toString()
         update { cur -> cur.copy(pending = CoolingOffPolicy.request(cur.pending, Slot.HOME, ref, p.id, stamp, id, cur.addWaitHours)) }
@@ -555,7 +567,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { container.settings.update(SettingsMigration::migrate) }
     }
 
-    fun moveHomeApp(index: Int, delta: Int) = updateProfile { p ->
+    fun moveHomeApp(index: Int, delta: Int, groupId: String? = null) = updateGroup(groupId) { p ->
         val to = index + delta
         if (index !in p.apps.indices || to !in p.apps.indices) p
         else p.copy(apps = p.apps.toMutableList().also { val a = it.removeAt(index); it.add(to, a) })

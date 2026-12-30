@@ -1,5 +1,6 @@
 package app.steadfast.launcher.ui.home
 
+import app.steadfast.launcher.data.HomeSearch
 import app.steadfast.launcher.ui.theme.LocalLook
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -168,6 +169,12 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
     val homeApps = remember(profile.apps, profile.distractingKeys, settings.focusMode, installed, installedLoaded) {
         val keys = if (installedLoaded) installed.mapTo(HashSet()) { it.key } else null
         profile.apps.filter { (keys == null || it.key in keys) && !(settings.focusMode && it.key in profile.distractingKeys) }
+    }
+
+    // Search covers every group, not only the one on screen.
+    val searchApps = remember(settings.profiles, settings.activeProfile, settings.focusMode, installed, installedLoaded) {
+        val keys = if (installedLoaded) installed.mapTo(HashSet()) { it.key } else null
+        HomeSearch.apps(settings).filter { keys == null || it.key in keys }
     }
 
     val tabs = settings.layout == LayoutMode.TABS
@@ -358,7 +365,7 @@ fun HomeScreen(vm: AppViewModel, settings: Settings) {
             enter = fadeIn() + scaleIn(initialScale = 0.96f),
             exit = fadeOut() + scaleOut(targetScale = 0.96f),
         ) {
-            SearchOverlay(vm, settings, homeApps, onClose = { searchOpen = false })
+            SearchOverlay(vm, settings, searchApps, onClose = { searchOpen = false })
         }
 
         SheetHost(visible = quickOpen, onDismiss = { quickOpen = false }) {
@@ -488,7 +495,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(
     if (homeApps.isEmpty()) {
         item(key = "empty") {
             Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
-                PillButton("Choose your apps", onClick = { vm.push(Route.PICKER) })
+                PillButton("Choose your apps", onClick = { vm.openApps(Route.PICKER) })
             }
         }
     }
