@@ -52,6 +52,7 @@ class GuardService : AccessibilityService() {
     private var world = GuardWorld(emptySet(), emptySet(), emptySet())
     /** Phone, messages, contacts and clock: what bedtime always leaves open. */
     private var essentials: Set<String> = emptySet()
+    private var cameras: Set<String> = emptySet()
     private var memory = GuardMemory()
     private val activityCache = HashMap<String, Boolean>()
 
@@ -161,6 +162,7 @@ class GuardService : AccessibilityService() {
             settingsPkgs = settingsPkgs,
         )
         essentials = resolveEssentials()
+        cameras = Cameras.packages(this)
     }
 
     /** The apps bedtime always leaves open: the phone, text messages, contacts and the clock (so an alarm can be stopped). */
@@ -184,7 +186,7 @@ class GuardService : AccessibilityService() {
         val now = java.time.LocalDateTime.now()
         val morning = if (MorningPolicy.isActive(s.morning, now)) MorningPolicy.allowedApps(s, now).mapTo(HashSet()) { it.pkg } else null
         val extra = if (bedtime || morning != null || safeWebDown) setOfNotNull(s.clockApp?.takeIf { !it.isShortcut }?.pkg) else emptySet()
-        return GuardPolicy.rules(s, bedtime, essentials + extra, world, safeWebDown, morning)
+        return GuardPolicy.rules(s, bedtime, essentials + extra, world, safeWebDown, morning, cameras)
     }
 
     private fun morningActive(s: Settings) = MorningPolicy.isActive(s.morning, java.time.LocalDateTime.now())

@@ -24,6 +24,9 @@
 
     <!-- Launchers need to see launchable apps. This is the Play-friendly alternative to QUERY_ALL_PACKAGES. -->
     <queries>
+        <!-- The phone's own camera stays open during the locks. -->
+        <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA" /></intent>
+        <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA_SECURE" /></intent>
         <!-- Icon packs announce themselves with these actions. -->
         <intent><action android:name="org.adw.launcher.THEMES" /></intent>
         <intent><action android:name="com.novalauncher.THEME" /></intent>

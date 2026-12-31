@@ -115,8 +115,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun mayOpen(route: Route): Boolean = when {
         route == Route.ONBOARDING -> true
-        bedtimeNow() -> false
-        !morningNow() -> true
+        !bedtimeNow() && !morningNow() -> true
         route == Route.NOTES_LIST || route == Route.NOTE_EDIT -> true
         else -> route == Route.SAFE_WEB && getApplication<SteadfastApp>().safeWebMonitor.down.value
     }
@@ -425,6 +424,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else -> return false
         }
         return true
+    }
+
+    /** The phone's own camera, from a swipe on a lock screen. */
+    fun openCamera() {
+        val intent = Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+        app.steadfast.launcher.guard.Cameras.packages(getApplication()).firstOrNull()?.let(intent::setPackage)
+        launchOrToast(intent, "No camera app found")
     }
 
     /** Starts a system intent, telling the user when nothing can handle it. */

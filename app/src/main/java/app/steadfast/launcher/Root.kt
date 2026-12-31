@@ -147,14 +147,15 @@ fun SteadfastRoot(vm: AppViewModel) {
             if (look.scene && s.onboarded && !bedtime && !morning && vm.stack.isEmpty() && vm.pendingPause == null) app.steadfast.launcher.ui.components.ParticleLayer()
             if (!s.onboarded) {
                 Onboarding(vm)
-            } else if (bedtime) {
-                app.steadfast.launcher.ui.home.BedtimeScreen(vm, s)
             } else {
-                val top = vm.stack.lastOrNull()
+                // Bedtime only ever has the note pages above it.
+                val top = vm.stack.lastOrNull()?.takeIf { !bedtime || it == Route.NOTES_LIST || it == Route.NOTE_EDIT }
+                val pause = vm.pendingPause.takeUnless { bedtime }
                 // While a page or the pause screen covers home, screen readers must not reach the rows underneath either.
-                val covered = top != null || vm.pendingPause != null
+                val covered = top != null || pause != null
                 Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    if (safeWebDown) app.steadfast.launcher.ui.home.SafeWebDownScreen(vm, s, onFix = { vm.push(Route.SAFE_WEB) })
+                    if (bedtime) app.steadfast.launcher.ui.home.BedtimeScreen(vm, s)
+                    else if (safeWebDown) app.steadfast.launcher.ui.home.SafeWebDownScreen(vm, s, onFix = { vm.push(Route.SAFE_WEB) })
                     else if (morning) app.steadfast.launcher.ui.home.MorningScreen(vm, s, minuteTick)
                     else HomeScreen(vm, s)
                 }
@@ -197,8 +198,7 @@ fun SteadfastRoot(vm: AppViewModel) {
                     }
                     }
                 }
-                val pending = vm.pendingPause
-                AnimatedContent(targetState = pending, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) }, label = "pause") { ref ->
+                AnimatedContent(targetState = pause, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) }, label = "pause") { ref ->
                     if (ref != null) {
                         val seconds = s.appPrefs[ref.key]?.pauseSeconds ?: 0
                         Box(Modifier.fillMaxSize().blockTouchesBelow()) {

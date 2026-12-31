@@ -73,7 +73,7 @@ fun BedtimePage(vm: AppViewModel, s: Settings) {
 
     Box {
         PageScaffold("Bedtime", onBack = { vm.pop() }) {
-            Note("From the time you choose, only the phone, messages, contacts, the clock and up to two apps of your choice can be opened, until the morning. Everything else is closed, so a late night can't turn into hours of scrolling.")
+            Note("From the time you choose, only the phone, messages, contacts, the clock, the camera and up to two apps of your choice can be opened, until the morning. Everything else is closed, so a late night can't turn into hours of scrolling.")
             SectionLabel("Status")
             AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
             ToggleRow("Bedtime lock", if (b.enabled) "On · ${ProfileSchedules.describe(b.schedule)}" else "Off", b.enabled) { on ->
@@ -88,7 +88,7 @@ fun BedtimePage(vm: AppViewModel, s: Settings) {
             if (b.schedule.startMin == b.schedule.endMin) Note("Start and end are the same, so bedtime never starts.")
 
             SectionLabel("Always open")
-            Note("Phone, Messages, Contacts and your clock (so an alarm can ring and be stopped). Calls and emergency numbers always work.")
+            Note("Phone, Messages, Contacts, your clock (so an alarm can ring and be stopped) and the camera. Calls and emergency numbers always work.")
 
             SectionLabel("Your extra apps (up to ${BedtimeSettings.MAX_EXTRA})")
             Note("For things you may really need at night, such as a payment app or a cab.")

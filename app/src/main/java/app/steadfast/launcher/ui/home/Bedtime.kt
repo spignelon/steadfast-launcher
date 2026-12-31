@@ -1,6 +1,16 @@
 package app.steadfast.launcher.ui.home
 
 import android.content.Intent
+import app.steadfast.launcher.model.GestureType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import android.telecom.TelecomManager
+import android.provider.Telephony
 import android.provider.AlarmClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -33,27 +43,73 @@ import app.steadfast.launcher.model.AppRef
 import app.steadfast.launcher.model.Settings
 import app.steadfast.launcher.ui.theme.LocalPalette
 
-/** One thing the bedtime screen can open. The essentials have no [ref] (they are found by what they do). */
+/** One thing the bedtime screen can open. [ref] gives the row its icon; an essential whose app can't be found has none. */
 internal class BedtimeEntry(val label: String, val ref: AppRef?, val open: () -> Unit)
 
 /** Phone, Messages, Contacts and the clock: what stays open when everything else is closed (bedtime, or Safe web being off). */
+@Composable
 internal fun essentialEntries(vm: AppViewModel, settings: Settings): List<BedtimeEntry> {
+    val context = LocalContext.current
+    val installed by vm.installed.collectAsStateWithLifecycle()
+    val dial = Intent(Intent.ACTION_DIAL)
+    val messages = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
+    val contacts = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)
+    val alarms = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+    // The app each row opens, for its icon.
+    val icons = remember(installed, settings.clockApp) {
+        fun of(pkg: String?) = installed.firstOrNull { !it.isShortcut && it.pkg == pkg }
+        fun handler(i: Intent) = runCatching { i.resolveActivity(context.packageManager)?.packageName }.getOrNull()
+        listOf(
+            of(runCatching { context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()) ?: of(handler(dial)),
+            of(runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()) ?: of(handler(messages)),
+            of(handler(contacts)),
+            settings.clockApp ?: of(handler(alarms)),
+        )
+    }
     fun clock() {
         val app = settings.clockApp
         if (app != null && vm.launch(app)) return
-        vm.launchHomeIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS), "No clock app found")
+        vm.launchHomeIntent(alarms, "No clock app found")
     }
     return listOf(
-        BedtimeEntry("Phone", null) { vm.launchHomeIntent(Intent(Intent.ACTION_DIAL), "No phone app found") },
-        BedtimeEntry("Messages", null) { vm.launchHomeIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING), "No messages app found") },
-        BedtimeEntry("Contacts", null) { vm.launchHomeIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS), "No contacts app found") },
-        BedtimeEntry("Clock", null) { clock() },
+        BedtimeEntry("Phone", icons[0]) { vm.launchHomeIntent(dial, "No phone app found") },
+        BedtimeEntry("Messages", icons[1]) { vm.launchHomeIntent(messages, "No messages app found") },
+        BedtimeEntry("Contacts", icons[2]) { vm.launchHomeIntent(contacts, "No contacts app found") },
+        BedtimeEntry("Clock", icons[3]) { clock() },
     )
 }
 
+/** The Tasks and Notes cards under a lock screen's list, unless switched off in Cards & layout. */
+@Composable
+private fun LockCards(vm: AppViewModel, settings: Settings) {
+    if (!settings.lockCards) return
+    Spacer(Modifier.height(18.dp))
+    settings.cards.filter { it.type == CardType.TODO || it.type == CardType.NOTES }.forEach { CardItem(vm, it, collapsible = true) }
+}
+
+/** A swipe on a lock screen does one thing only: open the camera, when that swipe is set to the camera. */
+private fun cameraSwipes(vm: AppViewModel, settings: Settings): Modifier {
+    val g = settings.gestures
+    val camera = GestureType.CAMERA
+    return Modifier
+        .pointerInput(g.swipeLeft.type, g.swipeRight.type) {
+            var dx = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dx = 0f },
+                onDragEnd = {
+                    val action = if (dx > 0) g.swipeRight else g.swipeLeft
+                    if (kotlin.math.abs(dx) > 72.dp.toPx() && action.type == camera) vm.openCamera()
+                },
+            ) { change, amount -> dx += amount; change.consume() }
+        }
+        .pointerInput(g.doubleTap.type) {
+            if (g.doubleTap.type == camera) detectTapGestures(onDoubleTap = { vm.openCamera() })
+        }
+}
+
 /**
- * What replaces the home screen while the bedtime lock is on: the clock, when bedtime ends, and a short list. Nothing else
- * (no search, cards, quick panel, gestures or settings) so there is nothing to scroll.
+ * What replaces the home screen while the bedtime lock is on: the clock, when bedtime ends, a short list, and tasks and notes.
+ * Nothing else (no search, quick panel or settings); the only gesture is the camera.
  */
 @Composable
 fun BedtimeScreen(vm: AppViewModel, settings: Settings) {
@@ -63,7 +119,10 @@ fun BedtimeScreen(vm: AppViewModel, settings: Settings) {
 
     val entries = essentialEntries(vm, settings) +
         settings.bedtime.extraApps.map { ref -> BedtimeEntry(settings.appPrefs[ref.key]?.label ?: ref.label, ref) { vm.launch(ref) } }
-    BedtimeContent(settings, entries, icon = { ref, px -> vm.icon(ref, px) })
+    BedtimeContent(
+        settings, entries, modifier = cameraSwipes(vm, settings), icon = { ref, px -> vm.icon(ref, px) },
+        below = { LockCards(vm, settings) },
+    )
 }
 
 /** The bedtime screen itself, apart from how each row opens its app, so it can be tested on its own. */
@@ -74,6 +133,7 @@ internal fun BedtimeContent(
     message: String = "Everything else is closed. Rest well.",
     action: @Composable () -> Unit = {},
     below: @Composable () -> Unit = {},
+    modifier: Modifier = Modifier,
     icon: (AppRef, Int) -> androidx.compose.ui.graphics.ImageBitmap?,
 ) {
     val p = LocalPalette.current
@@ -82,7 +142,7 @@ internal fun BedtimeContent(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
         // The status bar's space is outside the scroll, so rows never run under its icons.
-        Modifier.fillMaxSize().padding(top = statusTop).imePadding().verticalScroll(rememberScrollState()).padding(top = 40.dp, bottom = navBottom + 32.dp),
+        modifier.fillMaxSize().padding(top = statusTop).imePadding().verticalScroll(rememberScrollState()).padding(top = 40.dp, bottom = navBottom + 32.dp),
         horizontalAlignment = androidx.compose.ui.Alignment.Start,
     ) {
         ClockHeader(home, onClockClick = {}, onDateClick = {}, modifier = Modifier.fillMaxWidth())
@@ -124,15 +184,10 @@ fun MorningScreen(vm: AppViewModel, settings: Settings, now: java.time.LocalDate
     }
     val later = MorningPolicy.workLaterAt(settings, t)
     BedtimeContent(
-        settings, essentialEntries(vm, settings) + apps, icon = { ref, px -> vm.icon(ref, px) },
+        settings, essentialEntries(vm, settings) + apps, modifier = cameraSwipes(vm, settings), icon = { ref, px -> vm.icon(ref, px) },
         headline = "Morning lock until ${ProfileSchedules.clock(MorningPolicy.current(settings.morning, t)?.endMin ?: 0)}",
         message = if (later != null) "Your work apps open at ${ProfileSchedules.clock(later)}." else "Start your day first. The rest can wait.",
-        below = {
-            Spacer(Modifier.height(18.dp))
-            for (type in listOf(CardType.TODO, CardType.NOTES)) {
-                settings.cards.firstOrNull { it.type == type }?.let { CardItem(vm, it, collapsible = true) }
-            }
-        },
+        below = { LockCards(vm, settings) },
     )
 }
 
@@ -149,6 +204,7 @@ fun SafeWebDownScreen(vm: AppViewModel, settings: Settings, onFix: () -> Unit) {
         message = if (settings.safeWeb.method == app.steadfast.launcher.model.SafeWebMethod.LOCAL_VPN)
             "Its filter stopped, so your apps are closed until it is back."
         else "Private DNS isn't set to the Safe web provider, so your apps are closed until it is.",
+        below = { LockCards(vm, settings) },
         action = { Box(Modifier.padding(horizontal = 32.dp)) { app.steadfast.launcher.ui.components.PillButton("Fix it", onFix) } },
     )
 }
