@@ -392,6 +392,8 @@ fun CardsPage(vm: AppViewModel, s: Settings) {
             else "Swipe sideways: Home, then Tasks and Notes, then Timer.",
             color = p.textDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
+        SectionLabel("Lock screens")
+        ToggleRow("Tasks and notes", "Below the apps in bedtime, morning lock and Safe web", checked = s.lockCards) { v -> vm.update { it.copy(lockCards = v) } }
         s.cards.forEachIndexed { index, card ->
             SectionLabel(card.type.title())
             ToggleRow("Show", checked = card.enabled) { v -> vm.setCard(card.type) { it.copy(enabled = v) } }

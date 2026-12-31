@@ -269,6 +269,8 @@ data class SafeWebSettings(
 
 @Serializable
 data class Settings(
+    /** Tasks and notes below the list on the bedtime, morning lock and Safe web screens. */
+    val lockCards: Boolean = true,
     /** 2 = quick panel / camera swipe defaults and the delayed-add model. See SettingsMigration. */
     val version: Int = CURRENT_VERSION,
     val onboarded: Boolean = false,

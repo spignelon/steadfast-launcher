@@ -45,6 +45,20 @@ class GuardPolicyTest {
         assertEquals(setOf("a"), GuardPolicy.chosen(Settings(profiles = listOf(p), activeProfile = "p")))
     }
 
+    // ---- the camera ----
+
+    @Test fun thePhonesCameraStaysOpenInEveryModeButSafeWebDown() {
+        val s = Settings(profiles = listOf(Profile("p", "P", apps = listOf(app("a")))), activeProfile = "p")
+        val cameras = setOf("camera")
+        fun rules(bedtime: Boolean = false, morning: Set<String>? = null, down: Boolean = false) =
+            GuardPolicy.rules(s, bedtime, setOf("dialer"), world, down, morning, cameras).chosen
+        assertTrue("camera" in rules())
+        assertEquals(setOf("dialer", "camera"), rules(bedtime = true))
+        assertEquals(setOf("dialer", "m", "camera"), rules(morning = setOf("m")))
+        assertEquals(setOf("dialer", "camera"), rules(morning = setOf("m"), down = true))
+        assertEquals(setOf("dialer"), rules(down = true))
+    }
+
     // ---- decisions ----
 
     @Test fun yourAppsAreLetThrough() = assertEquals(Verdict.CHOSEN, decide("mine"))

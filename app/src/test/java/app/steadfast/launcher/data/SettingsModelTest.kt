@@ -95,4 +95,9 @@ class SettingsModelTest {
         assertEquals("6d 23h", formatDuration(7L * 86_400_000 - 1_000))
         assertEquals("7d 0h", formatDuration(7L * 86_400_000))
     }
+
+    @Test fun lockScreenCardsAreOnUnlessSwitchedOff() {
+        assertTrue(Settings().lockCards)
+        assertEquals(false, BackupCodec.sanitize(Settings(lockCards = false)).lockCards)
+    }
 }

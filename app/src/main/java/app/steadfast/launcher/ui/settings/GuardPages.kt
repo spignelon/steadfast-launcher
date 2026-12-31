@@ -162,7 +162,7 @@ fun GuardPage(vm: AppViewModel, s: Settings) {
             SectionLabel("Status")
             AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
             SectionLabel("Rules")
-            ToggleRow("Close apps I didn't choose", "The apps in your groups and your clock, calendar and weather apps are always allowed", g.closeOthers) { on ->
+            ToggleRow("Close apps I didn't choose", "Your groups' apps, clock, calendar, weather and camera are always allowed", g.closeOthers) { on ->
                 vm.setGuardRule(GuardRule.CLOSE_OTHERS, on)
                 if (on && !enabled) info = true
             }
@@ -264,7 +264,7 @@ fun StayOnTrackOptions(
     val p = LocalPalette.current
     ToggleRow("Close apps I didn't choose", "Stops the Play Store, Gemini or a link from opening anything else", guard.closeOthers) { on -> onChange { it.copy(closeOthers = on) } }
     ToggleRow("Show a usage timer", "A small floating clock on your apps, counting today's time", guard.timer) { on -> onChange { it.copy(timer = on) } }
-    if (onBedtime != null) ToggleRow("Bedtime lock", "Midnight to 7:00 am: only the phone, messages, contacts and clock", bedtime, onBedtime)
+    if (onBedtime != null) ToggleRow("Bedtime lock", "Midnight to 7:00 am: only phone, messages, contacts, clock and camera", bedtime, onBedtime)
     if (guard.closeOthers || bedtime) ToggleRow("Keep these rules in other launchers", "Switching the home app doesn't lift them", guard.keepElsewhere) { on -> onChange { it.copy(keepElsewhere = on) } }
     Spacer(Modifier.height(10.dp))
     if ((guard.any || bedtime) && !enabled) PillButton("Allow in Accessibility", onAllow)

@@ -93,7 +93,7 @@ fun MorningPage(vm: AppViewModel, s: Settings) {
 
     Box {
         PageScaffold("Morning lock", onBack = { vm.pop() }) {
-            Note("For the first hours of your day, only the phone, messages, contacts, the clock and the apps you pick can be opened, with your tasks and notes on screen. So the morning doesn't disappear into a feed.")
+            Note("For the first hours of your day, only the phone, messages, contacts, the clock, the camera and the apps you pick can be opened. So the morning doesn't disappear into a feed.")
             SectionLabel("Status")
             AccessStatus(enabled, s.guard.keepElsewhere) { info = true }
             ToggleRow("Morning lock", if (m.enabled) "On · ${describeMorning(m)}" else "Off", m.enabled) { on ->
@@ -117,7 +117,7 @@ fun MorningPage(vm: AppViewModel, s: Settings) {
             Note("Each day has one time, 6 hours at most. It can't overlap bedtime: start it when bedtime ends, or later.")
 
             SectionLabel("Always open")
-            Note("Phone, Messages, Contacts and your clock. Calls and emergency numbers always work. Your tasks and notes are on the lock's screen.")
+            Note("Phone, Messages, Contacts, your clock and the camera. Calls and emergency numbers always work. Tasks and notes are below the list (Cards & layout).")
 
             SectionLabel("Your morning apps (up to ${MorningSettings.MAX_APPS})")
             Note("Picked from your home screen apps, such as a meditation or a to-do app.")
